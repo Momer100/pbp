@@ -1,0 +1,7 @@
+# Production work still required
+
+- Replace session operations in app/store.ts with a repository backed by authenticated Supabase accounts. Keep customers, enquiries, jobs, quote revisions, payments, appointments, communication events and reminders distinct. Add workspace membership and Row Level Security for every table and media bucket. Test cross-workspace isolation before adding other businesses.
+- Preserve the website’s existing enquiry and email paths. Confirm whether Resend is used. Introduce a validated server-side intake endpoint with idempotent submission IDs and retries. Store website channel separately from marketing attribution. A submission opens an enquiry only. Email failures must not duplicate records.
+- Design customer consent, access logs, retention and deletion with the owner. Keep credentials server-side. Use private photo storage, secure synchronisation, conflict handling and tested backups. Store changes to quotes and payments as dated events. Keep amounts in integer cents.
+- Add opt-in background notifications and optional voice entry with explicit permission and preview. Keep prices manual and customer messages under human control.
+- Connect verified Google Business Profile review links and authorised reporting only after ownership verification. Distinguish Google call clicks from calls. Label Search Console and Semrush metrics by source, date range and last sync. Replace illustrative marketing values only when verified.
