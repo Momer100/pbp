@@ -13,6 +13,7 @@ import {
   Star,
 } from "lucide-react";
 import { z } from "zod";
+import { startQuickReview } from "./quick";
 import {
   Customer,
   Job,
@@ -75,7 +76,7 @@ export function Picker({
     if (!api?.select || !isSecureContext) {
       if (directory) {
         go("import");
-        toast("Enter the contact details below.");
+
         return;
       }
       show(
@@ -92,9 +93,13 @@ export function Picker({
         return;
       }
       setName(v.name?.[0] || "");
-      setNumbers(v.tel || []);
-      if (!v.tel?.length) show("No number available. Enter manually below.");
-    } catch {
+      setNumbers([...new Set(v.tel)]);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (directory) {
+        go("import");
+        return;
+      }
       show(
         "Selection cancelled or permission denied. You can enter details manually.",
       );
@@ -212,10 +217,8 @@ function Directory({ people, initial }: { people: boolean; initial: string }) {
             <Picker
               directory
               onPick={(name, num) => {
-                const [first, ...rest] = name.trim().split(/\s+/);
                 get().drafts.import = {
-                  first,
-                  last: rest.join(" "),
+                  name: name.trim(),
                   phone: num,
                 };
                 go("import");
@@ -325,7 +328,10 @@ function ContactForm({
   importing: boolean;
 }) {
   const { settings: s, t, route, customers } = useApp(),
-    [picked, pick] = useState(["", ""]);
+    [picked, pick] = useState(["", ""]),
+    [error, setError] = useState("");
+  const compact = importing || enquiry;
+  const town = <Field label="Town" name="town" value={c?.town} />;
   return (
     <>
       <Title back>
@@ -337,7 +343,7 @@ function ContactForm({
               ? "Import contact"
               : "New customer"}
       </Title>
-      {!c && (
+      {!c && !importing && (
         <Picker
           onPick={(name, num) => {
             delete get().drafts[route];
@@ -357,13 +363,26 @@ function ContactForm({
         save={(v) => {
           const test = !!(importing || picked[1] || c?.test),
             id = c?.id || uid(),
-            name = (v.first + " " + v.last).trim();
+            name = (compact ? v.name : v.first + " " + v.last).trim();
           if (
             !v.cid &&
             (!z.string().min(1).safeParse(name).success ||
               ((importing || v.phone) && !phone(v.phone, "353")))
           ) {
-            toast("Enter a name and a valid Irish or UK number.");
+            setError(
+              !name
+                ? "Enter a name."
+                : "Check the phone number. Include +44 for UK numbers.",
+            );
+            document
+              .querySelector<HTMLInputElement>(
+                !name
+                  ? compact
+                    ? 'input[name="name"]'
+                    : 'input[name="first"]'
+                  : 'input[name="phone"]',
+              )
+              ?.focus();
             return false;
           }
           const person = customers.find((a) => a.id === v.cid) ?? {
@@ -414,54 +433,71 @@ function ContactForm({
             ]}
           />
         )}
-        <Field
-          label="First name"
-          name="first"
-          required={!enquiry}
-          value={(c?.name || picked[0]).split(" ")[0]}
-        />
-        <Field
-          label="Last name"
-          name="last"
-          value={(c?.name || picked[0]).split(" ").slice(1).join(" ")}
-        />
-        <Field
-          label="Phone"
-          type="tel"
-          placeholder="+353"
-          name="phone"
-          value={c?.phone.startsWith("Demo") ? "" : c?.phone || picked[1]}
-        />
-        <Field label="Town" name="town" value={c?.town} />
-        {enquiry && (
+        {compact ? (
+          <Field
+            label="Name"
+            name="name"
+            required={importing}
+            value={picked[0]}
+          />
+        ) : (
           <>
+            {" "}
             <Field
-              label="Service"
-              name="service"
-              options={s.services.split(", ")}
+              label="First name"
+              name="first"
+              required={!enquiry}
+              value={(c?.name || picked[0]).split(" ")[0]}
             />
-            <Field label="Job description" name="description" />
             <Field
-              label="Received via"
-              name="channel"
-              options={[
-                "Phone",
-                "Website form",
-                "WhatsApp",
-                "Email",
-                "In person",
-              ]}
+              label="Last name"
+              name="last"
+              value={(c?.name || picked[0]).split(" ").slice(1).join(" ")}
             />
           </>
         )}
         <Field
-          label="Source"
-          name="source"
-          value={c?.source}
-          options={sources}
+          label="Phone"
+          type="tel"
+          required={importing}
+          placeholder={importing ? "Enter or paste number" : "+353"}
+          name="phone"
+          value={c?.phone.startsWith("Demo") ? "" : c?.phone || picked[1]}
         />
+        {error && <p role="alert">{error}</p>}
+        {!compact && town}
+        {enquiry && (
+          <Field
+            label="Service"
+            name="service"
+            options={s.services.split(", ")}
+          />
+        )}
         <details>
           <summary>Optional details</summary>
+          {compact && town}
+          {enquiry && (
+            <>
+              <Field label="Job description" name="description" />
+              <Field
+                label="Received via"
+                name="channel"
+                options={[
+                  "Phone",
+                  "Website form",
+                  "WhatsApp",
+                  "Email",
+                  "In person",
+                ]}
+              />
+            </>
+          )}
+          <Field
+            label="Source"
+            name="source"
+            value={c?.source || "Unknown"}
+            options={sources}
+          />
           <Field label="Email" name="email" type="email" value={c?.email} />
           <Field label="County" name="county" value={c?.county || "Louth"} />
           <Field label="Address" name="address" value={c?.address} />
@@ -658,12 +694,21 @@ function WorkForm({ j, c, kind }: { j?: Job; c?: Customer; kind: string }) {
                   ]),
                 )}
               />
-              <Field
-                label="Job description"
-                name="description"
-                value={j?.description}
-              />
-              <Field label="Location" name="town" value={j?.town || c?.town} />
+              {!quote && (
+                <>
+                  {" "}
+                  <Field
+                    label="Job description"
+                    name="description"
+                    value={j?.description}
+                  />
+                  <Field
+                    label="Location"
+                    name="town"
+                    value={j?.town || c?.town}
+                  />
+                </>
+              )}
               {!quote && (
                 <>
                   <Field
@@ -705,20 +750,44 @@ function WorkForm({ j, c, kind }: { j?: Job; c?: Customer; kind: string }) {
                 required
                 value={j?.price && j.price / 100}
               />
-              <Field
-                label="Quote date"
-                name="quoted"
-                type="date"
-                required
-                value={quote ? t : j?.quoted || t}
-                max={t}
-              />
-              <Field
-                label="Expiry date (optional)"
-                name="expiry"
-                type="date"
-                value={j?.expiry}
-              />
+              <details>
+                <summary>Dates and details</summary>
+                {quote && (
+                  <>
+                    {" "}
+                    <Field
+                      label="Job description"
+                      name="description"
+                      value={j?.description}
+                    />
+                    <Field
+                      label="Location"
+                      name="town"
+                      value={j?.town || c?.town}
+                    />
+                    <Field
+                      name="notes"
+                      label="Notes"
+                      type="area"
+                      value={j?.notes}
+                    />
+                  </>
+                )}
+                <Field
+                  label="Quote date"
+                  name="quoted"
+                  type="date"
+                  required
+                  value={quote ? t : j?.quoted || t}
+                  max={t}
+                />
+                <Field
+                  label="Expiry date (optional)"
+                  name="expiry"
+                  type="date"
+                  value={j?.expiry}
+                />
+              </details>
               {j?.quoted && (
                 <Field
                   label="Reset reminder schedule"
@@ -803,20 +872,24 @@ function WorkForm({ j, c, kind }: { j?: Job; c?: Customer; kind: string }) {
               ]}
             />
           )}
-          <Field name="notes" label="Notes" type="area" value={j?.notes} />
+          {!quote && (
+            <Field name="notes" label="Notes" type="area" value={j?.notes} />
+          )}
         </Form>
       )}
     </>
   );
 }
 function Follow() {
-  const { jobs, settings: s, t } = useApp();
+  const { jobs, settings: s, t, customers } = useApp();
+  const canFollow = (j: Job) => !customers.find((c) => c.id === j.cid)?.blocked;
   const groups = ["Overdue", "Due today", "Upcoming", "Snoozed", "Completed"];
   return (
     <>
       <Title back>Follow-ups</Title>
       {groups.map((label, i) => {
         const list = jobs.filter((j) => {
+          if (i !== 4 && !canFollow(j)) return false;
           const d = due(j, s);
           return i === 4
             ? j.final || j.first || j.stopped
@@ -858,7 +931,9 @@ function Follow() {
           </article>
         ) : null;
       })}
-      {!jobs.some((j) => due(j, s)) && <Empty>No pending follow-ups</Empty>}
+      {!jobs.some((j) => canFollow(j) && due(j, s)) && (
+        <Empty>No pending follow-ups</Empty>
+      )}
     </>
   );
 }
@@ -987,10 +1062,16 @@ function Details({ c, j }: { c: Customer; j?: Job }) {
             </button>
           </div>
         )}
+        {!j && !c.blocked && (
+          <button className="btn" onClick={() => startQuickReview(c)}>
+            <Star />
+            Quick review
+          </button>
+        )}
       </article>
       {j ? (
         <>
-          {d && (
+          {d && !c.blocked && (
             <article>
               <h2>
                 <Clock3 />

@@ -45,7 +45,15 @@ test("simulate, quote, revise, follow up, book, complete, review and reset", asy
   await click("Prepare follow-up");
   await expect(p.getByLabel("Message draft")).toHaveValue(/Hi Ronan/);
   await expect(p.locator("a")).toHaveCount(0);
-  await click("Mark as sent");
+  await expect(btn(p, "Yes, I sent it")).toHaveCount(0);
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => {} },
+    }),
+  );
+  await click("Copy message");
+  await click("Yes, I sent it");
   await expect(p.getByText(/Final follow-up ·/)).toBeVisible();
   await click("Accept & schedule");
   await p.getByLabel("Start date").fill(today());
@@ -81,7 +89,15 @@ test("simulate, quote, revise, follow up, book, complete, review and reset", asy
   await click("Mark completed");
   await click("Request review");
   await expect(p.getByLabel("Message draft")).toHaveValue(/\/review/);
-  await click("Mark as sent");
+  await expect(btn(p, "Yes, I sent it")).toHaveCount(0);
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => {} },
+    }),
+  );
+  await click("Copy message");
+  await click("Yes, I sent it");
   await expect(p.getByText(/Remind /).first()).toBeVisible();
   await click("Show QR code");
   await expect(p.locator(".qr>svg")).toBeVisible();
@@ -132,7 +148,9 @@ test("single contact selection and dialler", async ({ page: p }) => {
   );
   await btn(p, "Customers").click();
   await btn(p, "Import contact").click();
-  await expect(p.getByLabel("First name")).toHaveValue("Test");
+  await expect(p.getByLabel("Name", { exact: true })).toHaveValue(
+    "Test Contact",
+  );
   await btn(p, "Confirm import").click();
   await expect(p.getByRole("link", { name: "Call" })).toHaveAttribute(
     "href",
@@ -212,4 +230,76 @@ test("phone and desktop width checks", async ({ page: p }) => {
     }
   }
   expect(errors).toEqual([]);
+});
+test("quick review with no picker or job and a saved draft", async ({
+  page: p,
+}) => {
+  await btn(p, "Quick review").click();
+  const sms = p.getByRole("link", { name: "Send as SMS" });
+  await expect(sms).toHaveAttribute("href", /^sms:[?&]body=/);
+  await p.getByLabel("First name (optional)").fill("Jake");
+  await p.getByLabel("Phone (optional)").fill("+442079460123");
+  await expect(p.getByLabel("Message draft")).toHaveValue(
+    /Hi Jake,.*ProBrush Painters.*Google review.*g.page.*Larry/s,
+  );
+  await btn(p, "Save for later").click();
+  await btn(p, "Resume review").click();
+  await expect(sms).toHaveAttribute(
+    "href",
+    /^sms:\+442079460123[?&]body=Hi%20Jake/,
+  );
+  await expect(btn(p, "Yes, I sent it")).toHaveCount(0);
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => {} },
+    }),
+  );
+  await btn(p, "Copy message").click();
+  await btn(p, "Yes, I sent it").click();
+  await expect(p.getByText("Quick reviews sent (1)")).toBeVisible();
+  await btn(p, "Home").click();
+  await expect(btn(p, "Quick review")).toBeVisible();
+});
+test("quick review chooses one of multiple contact numbers", async ({
+  page: p,
+}) => {
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "contacts", {
+      value: {
+        select: async () => [
+          { name: ["Jake Example"], tel: ["+442079460123", "+442079460124"] },
+        ],
+      },
+    }),
+  );
+  await btn(p, "Quick review").click();
+  await btn(p, "+442079460124").click();
+  await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
+    "href",
+    /^sms:\+442079460124[?&]body=Hi%20Jake/,
+  );
+  await expect(p.getByText("Did you send the text?")).toBeVisible();
+  await btn(p, "Not yet").click();
+  await expect(p.getByLabel("Message draft")).toHaveValue(/Hi Jake/);
+});
+test("denied contact permission falls back to two fields", async ({
+  page: p,
+}) => {
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "contacts", {
+      value: {
+        select: async () => {
+          throw new DOMException("Denied", "NotAllowedError");
+        },
+      },
+    }),
+  );
+  await btn(p, "Customers").click();
+  await btn(p, "Import contact").click();
+  await expect(p.locator("form input:visible")).toHaveCount(2);
+  await p.getByLabel("Name", { exact: true }).fill("Jake");
+  await p.getByLabel("Phone", { exact: true }).fill("123");
+  await btn(p, "Confirm import").click();
+  await expect(p.locator("form [role=alert]")).toBeVisible();
 });

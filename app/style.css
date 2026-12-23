@@ -3,7 +3,7 @@
   --navy: #123252;
   --gold: #f59e0b;
   --ink: #12263d;
-  --muted: #627185;
+  --muted: #526277;
   --line: #e2e7ed;
   --bg: #f6f8fa;
 }
@@ -15,9 +15,15 @@ body {
   font-family: "Inter Variable", Arial, sans-serif;
   color: var(--ink);
   background: var(--bg);
-  font-size: 15px;
+  font-size: 1rem;
   letter-spacing: -0.018em;
   -webkit-font-smoothing: antialiased;
+}
+html {
+  scroll-padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+}
+:where(button, h1, h2, p, summary, label, small, .pair) {
+  overflow-wrap: anywhere;
 }
 button,
 summary,
@@ -60,12 +66,12 @@ strong {
   font-weight: 640;
 }
 h1 {
-  font-size: clamp(23px, 6.7vw, 30px);
+  font-size: clamp(1.5rem, 6.7vw, 1.875rem);
   letter-spacing: -0.045em;
   line-height: 1.22;
 }
 h2 {
-  font-size: 17px;
+  font-size: 1.0625rem;
   letter-spacing: -0.03em;
   justify-content: flex-start;
 }
@@ -77,17 +83,17 @@ p {
   line-height: 1.5;
 }
 small {
-  font-size: 13px;
+  font-size: 0.875rem;
   letter-spacing: -0.01em;
 }
 p {
-  font-size: 14px;
+  font-size: 0.9375rem;
   margin: 10px 0;
 }
 main {
   max-width: 1120px;
   margin: auto;
-  padding: 0 16px calc(105px + env(safe-area-inset-bottom));
+  padding: 0 16px calc(7rem + env(safe-area-inset-bottom));
   min-height: 100dvh;
 }
 header,
@@ -108,15 +114,16 @@ nav,
 header {
   padding: env(safe-area-inset-top) 16px 0;
   margin: 0 -16px;
-  height: calc(67px + env(safe-area-inset-top));
+  min-height: calc(67px + env(safe-area-inset-top));
   background: white;
   border-bottom: 1px solid var(--line);
 }
 .brand {
   gap: 9px;
   letter-spacing: -0.045em;
-  font-size: 18px;
-  white-space: nowrap;
+  font-size: 1.125rem;
+  text-align: left;
+  overflow-wrap: anywhere;
   line-height: 1.1;
   color: var(--navy);
 }
@@ -131,19 +138,24 @@ header {
 }
 .brand em {
   font-style: normal;
-  color: #c47300;
+  color: #a65b00;
 }
 .demo {
-  font-size: 12px;
-  min-height: 28px;
+  font-size: 0.8125rem;
+  min-height: 44px;
+  border-block: 7px solid transparent;
+  background-clip: padding-box;
   border-radius: 7px;
-  background: #eef1f5;
+  background-color: #eef1f5;
   color: #536479;
-  padding: 0 10px;
+  padding: 0 9px;
+}
+.tools {
+  flex-shrink: 0;
 }
 .bell {
   position: relative;
-  width: 39px;
+  width: 44px;
 }
 .bell svg {
   width: 22px;
@@ -167,6 +179,8 @@ nav .add span {
 nav {
   position: fixed;
   z-index: 4;
+  display: grid;
+  grid-template-columns: 1fr minmax(5rem, 1.4fr) 54px 1fr 1fr;
   bottom: 0;
   left: 0;
   right: 0;
@@ -177,9 +191,9 @@ nav {
   box-shadow: 0 -3px 15px #18344b04;
 }
 nav button {
-  width: 20%;
+  overflow-wrap: anywhere;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 0.875rem;
   flex-direction: column;
   gap: 4px;
   min-height: 54px;
@@ -244,7 +258,7 @@ nav .add svg {
   margin-bottom: 15px;
 }
 .today span {
-  font-size: 14px;
+  font-size: 0.9375rem;
   color: var(--muted);
   font-weight: 460;
 }
@@ -253,11 +267,53 @@ nav .add svg {
   flex: 1;
 }
 .title button {
-  min-width: 38px;
+  min-width: 44px;
 }
 .title .btn {
   width: auto;
   margin: 0;
+}
+.quick-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.quick-actions button {
+  flex-direction: column;
+  background: white;
+  color: var(--navy);
+  border-radius: 12px;
+  border: 1px solid #c7d2df;
+  font-size: 0.9375rem;
+  min-height: 78px;
+  padding: 10px 6px;
+  margin: 0;
+  line-height: 1.25;
+  font-weight: 600;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.quick-actions button:first-child {
+  background: var(--gold);
+  color: #162438;
+  border-color: transparent;
+}
+.quick-actions svg {
+  width: 23px;
+  height: 23px;
+  stroke-width: 2;
+}
+@media (min-width: 560px) {
+  .quick-actions button {
+    flex-direction: row;
+    min-height: 56px;
+    font-size: 1rem;
+  }
+  .quick-actions {
+    gap: 16px;
+    margin-bottom: 20px;
+  }
 }
 .dashboard {
   display: flex;
@@ -289,13 +345,13 @@ article {
 .head button,
 .link {
   color: var(--navy);
-  font-size: 14px;
+  font-size: 0.9375rem;
   gap: 3px;
   font-weight: 570;
 }
 .head svg,
 .chev {
-  color: #8995a4;
+  color: #627589;
   width: 17px;
 }
 .row {
@@ -303,7 +359,7 @@ article {
   text-align: left;
   gap: 12px;
   padding: 14px 0;
-  font-size: 15px;
+  font-size: 1rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
   min-height: 62px;
@@ -360,7 +416,7 @@ article {
   color: #ae3f35;
 }
 .priorities .row {
-  font-size: 16px;
+  font-size: 1rem;
   letter-spacing: -0.022em;
   padding: 13px 0;
 }
@@ -375,7 +431,7 @@ article {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 500;
 }
 .balance > div svg {
@@ -384,7 +440,7 @@ article {
 }
 .balance strong {
   display: block;
-  font-size: 36px;
+  font-size: 2.25rem;
   letter-spacing: -0.045em;
   line-height: 1.25;
   margin: 9px 0 2px;
@@ -392,7 +448,7 @@ article {
 }
 .balance p {
   color: #d0dbe7;
-  font-size: 14px;
+  font-size: 0.9375rem;
   margin: 0;
 }
 .balance button {
@@ -402,38 +458,40 @@ article {
   justify-content: space-between;
   padding-top: 12px;
   color: #fff;
-  font-size: 15px;
+  font-size: 1rem;
 }
 .balance button svg {
   color: var(--gold);
 }
 .stamp {
   background: #f2f5f8;
-  font-size: 11px;
+  font-size: 0.8125rem;
   text-transform: uppercase;
   text-align: center;
   color: #596e84;
   font-weight: 600;
   line-height: 1.12;
-  height: 46px;
-  width: 44px;
+  min-height: 46px;
+  min-width: 44px;
+  width: auto;
+  padding: 4px;
   border-radius: 9px;
 }
 .stamp b {
-  font-size: 18px;
+  font-size: 1.125rem;
   color: var(--navy);
   margin-top: 2px;
 }
 .when,
 .right {
   text-align: right;
-  font-size: 13px;
+  font-size: 0.875rem;
 }
 .when {
   font-weight: 500;
 }
 .right {
-  font-size: 15px;
+  font-size: 1rem;
   max-width: 38%;
 }
 .schedule .row:first-of-type {
@@ -446,7 +504,7 @@ article {
 .stats > div {
   flex: 1;
   text-align: center;
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 .stats > div + div {
@@ -455,14 +513,14 @@ article {
 .stats strong {
   display: block;
   color: var(--ink);
-  font-size: clamp(17px, 4.7vw, 23px);
+  font-size: clamp(1.0625rem, 4.7vw, 1.4375rem);
   letter-spacing: -0.04em;
   margin-top: 5px;
 }
 .avatar {
   border-radius: 50%;
   font-weight: 600;
-  font-size: 14px;
+  font-size: 0.9375rem;
 }
 .badge {
   display: block;
@@ -470,7 +528,7 @@ article {
   margin: 4px 0 0 auto;
   border-radius: 7px;
   padding: 4px 8px;
-  font-size: 12px;
+  font-size: 0.9375rem;
   font-weight: 560;
   max-width: 105px;
 }
@@ -481,7 +539,7 @@ select,
 .search {
   width: 100%;
   border-radius: 10px;
-  border: 1px solid #d6dee6;
+  border: 1px solid #9cabbc;
   min-height: 46px;
   padding: 10px 12px;
   background: white;
@@ -493,7 +551,9 @@ select {
   margin: 12px 0;
 }
 .btn {
-  font-size: 14px;
+  font-size: 1rem;
+  line-height: 1.3;
+  min-height: 48px;
 }
 .actions {
   flex-wrap: wrap;
@@ -512,7 +572,7 @@ article > :last-child {
   margin-bottom: 0;
 }
 label {
-  font-size: 14px;
+  font-size: 0.9375rem;
   font-weight: 560;
   display: block;
   margin: 14px 0;
@@ -526,7 +586,7 @@ label textarea {
 input,
 textarea,
 select {
-  font-size: 16px;
+  font-size: max(16px, 1rem);
   font-weight: 400;
   display: block;
   max-width: 100%;
@@ -543,6 +603,10 @@ label textarea:not([name]) {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.check {
+  min-height: 44px;
+  cursor: pointer;
 }
 .check input {
   width: 20px;
@@ -563,18 +627,27 @@ label textarea:not([name]) {
   outline: none;
   color: var(--ink);
 }
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
 .search:focus-within,
 input:focus,
 select:focus,
 textarea:focus {
-  outline: 2px solid #6589ae;
+  outline: 3px solid #245dab;
+  outline-offset: 2px;
 }
 summary {
   padding: 13px 0;
   font-weight: 550;
 }
-.danger {
-  color: #ac392f;
+.danger,
+[role="alert"] {
+  color: #992e25;
+  font-weight: 550;
+}
+[aria-invalid="true"] {
+  border: 2px solid #ac392f;
 }
 .amount {
   padding: 14px 0;
@@ -582,7 +655,7 @@ summary {
   margin: 14px 0;
 }
 .amount strong {
-  font-size: 30px;
+  font-size: 1.875rem;
   display: block;
 }
 .photo {
@@ -600,7 +673,7 @@ summary {
 }
 .tabs button {
   flex: 1;
-  font-size: 14px;
+  font-size: 0.9375rem;
   line-height: 1.25;
 }
 .selected,
@@ -640,7 +713,7 @@ summary {
   border-radius: 21px 21px 0 0;
 }
 .sheet h2 {
-  font-size: 22px;
+  font-size: 1.375rem;
 }
 .sheet .title {
   margin: 0;
@@ -655,6 +728,7 @@ summary {
   border-radius: 12px;
   width: max-content;
   max-width: 90vw;
+  pointer-events: none;
 }
 .tour {
   background: #ffefce;
@@ -664,7 +738,7 @@ summary {
   flex-wrap: wrap;
   padding: 6px 12px;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 0.9375rem;
 }
 .tour span {
   flex: 1 1 130px;
@@ -699,6 +773,30 @@ summary {
   height: 100%;
   stroke-width: 1;
 }
+@media (max-width: 410px) {
+  .brand b span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    margin-top: 2px;
+  }
+  .brand b {
+    line-height: 1.12;
+  }
+  .row {
+    gap: 9px;
+  }
+  .badge {
+    font-size: 0.875rem;
+    padding-inline: 6px;
+    max-width: 90px;
+  }
+  .quick-actions button {
+    font-size: 0.875rem;
+  }
+}
 @media (max-width: 374px) {
   main {
     padding-inline: 11px;
@@ -708,7 +806,7 @@ summary {
     padding-inline: 10px;
   }
   .brand {
-    font-size: 16px;
+    font-size: 1rem;
     gap: 5px;
   }
   .tools {
@@ -721,20 +819,20 @@ summary {
     gap: 8px;
   }
   .today span {
-    font-size: 12px;
+    font-size: 0.875rem;
   }
   .dashboard article,
   article {
     padding-inline: 12px;
   }
   .actions .btn {
-    font-size: 13px;
+    font-size: 0.875rem;
   }
   .btn svg {
     width: 17px;
   }
-  .stats > div {
-    font-size: 12px;
+  .stats strong {
+    font-size: 1rem;
   }
 }
 @media (min-width: 700px) {
@@ -797,7 +895,7 @@ summary {
   aside .brand {
     justify-content: flex-start;
     margin: 0 8px 32px;
-    font-size: 22px;
+    font-size: 1.375rem;
     gap: 11px;
   }
   .brand > span {
@@ -808,13 +906,13 @@ summary {
     display: block;
     text-transform: uppercase;
     letter-spacing: 0.31em;
-    font-size: 10px;
+    font-size: 0.6875rem;
     text-align: left;
     margin-top: 4px;
     color: #52677c;
   }
   .brand em {
-    color: #db8400;
+    color: #ad6100;
   }
   .navset {
     padding: 12px 0;
@@ -827,7 +925,7 @@ summary {
     gap: 13px;
     width: 100%;
     color: #526277;
-    font-size: 15px;
+    font-size: 1rem;
     font-weight: 500;
     border-radius: 9px;
     padding: 12px 14px;
@@ -880,7 +978,7 @@ summary {
     min-height: 44px;
   }
   .demo {
-    background: #e9edf2;
+    background-color: #e9edf2;
     color: #475b70;
   }
   .bell {
@@ -905,10 +1003,10 @@ summary {
     margin-bottom: 26px;
   }
   .today h1 {
-    font-size: 33px;
+    font-size: 2.0625rem;
   }
   .today span {
-    font-size: 15px;
+    font-size: 1rem;
   }
   .dashboard {
     grid-template-columns: 1fr 1.08fr;
@@ -921,13 +1019,13 @@ summary {
     padding: 24px;
   }
   .balance strong {
-    font-size: 40px;
+    font-size: 2.5rem;
   }
   .head {
     min-height: 56px;
   }
   .head h2 {
-    font-size: 18px;
+    font-size: 1.125rem;
   }
   .row {
     gap: 14px;
@@ -944,6 +1042,7 @@ summary {
   header,
   nav,
   button,
+  .quick-actions,
   .actions,
   select,
   .tour {
@@ -976,9 +1075,11 @@ nav .mobileActive {
   flex: 1;
 }
 .filters .tabs button {
-  min-height: 38px;
-  font-size: 13px;
-  font-weight: 520;
+  min-height: 44px;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+  font-weight: 550;
 }
 .filters .tabs .selected {
   background: white;
@@ -987,6 +1088,7 @@ nav .mobileActive {
   font-weight: 650;
 }
 .filters select {
+  flex-shrink: 0;
   margin: 0;
   width: 44px;
   color: transparent;
@@ -1007,11 +1109,6 @@ nav .mobileActive {
   color: var(--ink);
   background-position: right 12px center;
 }
-@media (max-width: 374px) {
-  .filters .tabs button {
-    font-size: 12px;
-  }
-}
 @media (min-width: 700px) {
   .directory {
     display: flex;
@@ -1022,7 +1119,7 @@ nav .mobileActive {
     flex: 1;
   }
   .directory .actions {
-    width: 322px;
+    width: 346px;
   }
   .filters select {
     width: 180px;
@@ -1043,6 +1140,6 @@ nav .mobileActive {
     padding-right: 232px;
   }
   .title h1 {
-    font-size: 28px;
+    font-size: 1.75rem;
   }
 }

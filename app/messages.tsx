@@ -3,6 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { QrCode, Copy, Download, Expand, Star } from "lucide-react";
 import { date, Customer, Job, link, phone, reviewDue, config } from "./data";
 import { go, set, useApp, saveJob, toast, get } from "./store";
+import { startQuickReview } from "./quick";
 import { Row, Head, Title, Empty, copy } from "./ui";
 const names = [
   "Enquiry reply",
@@ -89,6 +90,7 @@ function Templates() {
 function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
   const { settings: s, route, drafts, visits, tour, t } = useApp(),
     draft = drafts[route];
+  const [handed, hand] = useState(false);
   const number = phone(c.phone, "353"),
     [kind, choose] = useState(draft ? +draft.kind : k),
     [text, edit] = useState<string | undefined>(draft?.text);
@@ -115,6 +117,7 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
         j?.start ? " on " + date(j.start) : " as arranged",
       );
   function change(n: number, body?: string) {
+    hand(false);
     choose(n);
     edit(body);
     get().drafts[route] = {
@@ -162,7 +165,13 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
     );
     toast("Recorded as sent");
   }
-  if (c.blocked) return <Empty>Do not contact</Empty>;
+  if (c.blocked)
+    return (
+      <>
+        <Title>Message</Title>
+        <Empty>Do not contact</Empty>
+      </>
+    );
   if (
     !Number.isInteger(kind) ||
     !names[kind] ||
@@ -224,6 +233,7 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
               <>
                 <a
                   className="btn primary"
+                  onClick={() => hand(true)}
                   href={link(
                     number,
                     msg,
@@ -239,6 +249,7 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
                   className="btn"
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => hand(true)}
                   href={link(number, msg, true, false)}
                 >
                   Open WhatsApp
@@ -251,7 +262,12 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
             Add phone number
           </button>
         )}
-        <button className="btn" onClick={() => copy(msg)}>
+        <button
+          className="btn"
+          onClick={async () => {
+            if (await copy(msg)) hand(true);
+          }}
+        >
           <Copy />
           Copy message
         </button>
@@ -259,17 +275,19 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
           Check the draft, then press Send in your messaging app. If the text is
           missing, paste the copied message.
         </p>
-        <button className="btn" disabled={!msg.trim()} onClick={mark}>
-          Mark as sent
-        </button>
-        <button
-          className="link"
-          onClick={() => {
-            toast("Draft kept. No message recorded.");
-          }}
-        >
-          Not sent
-        </button>
+        {handed && (
+          <section aria-label="Confirm sending">
+            <h2>Did you send the message?</h2>
+            <div className="actions">
+              <button className="btn" onClick={mark}>
+                Yes, I sent it
+              </button>
+              <button className="btn" onClick={() => hand(false)}>
+                Not yet
+              </button>
+            </div>
+          </section>
+        )}
         <button
           className="link"
           onClick={() => {
@@ -328,7 +346,8 @@ function QR() {
   );
 }
 export function Messages() {
-  const { route, customers, jobs, settings, t } = useApp(),
+  const { route, customers, jobs, settings, t, drafts, quickHistory } =
+      useApp(),
     [p, id, k, cid] = route.split("/"),
     j = jobs.find((j) => j.id === id),
     c = customers.find((a) => a.id === (j?.cid || cid));
@@ -338,13 +357,38 @@ export function Messages() {
   return (
     <>
       <Title>Reviews</Title>
-      <button className="btn primary" onClick={() => go("qr")}>
-        <QrCode />
-        Show QR code
+      <button className="btn primary" onClick={() => startQuickReview()}>
+        {Object.keys(drafts.quick || {}).length
+          ? "Resume review"
+          : "Quick review"}
       </button>
+      <div className="actions">
+        <button className="btn" onClick={() => go("quick")}>
+          Write for later
+        </button>
+        <button className="btn" onClick={() => go("qr")}>
+          <QrCode />
+          Show QR code
+        </button>
+      </div>
+      {quickHistory.length > 0 && (
+        <article>
+          <details>
+            <summary>Quick reviews sent ({quickHistory.length})</summary>
+            {quickHistory.map((v, i) => (
+              <p key={i}>
+                {v.name || v.number || "SMS"} · {date(v.date)}
+              </p>
+            ))}
+          </details>
+        </article>
+      )}
       {["Request a review", "Pending", "Completed reviews"].map((name, i) => {
         const group = jobs.filter(
-          (j) => j.done && (j.reviewed ? 2 : j.request ? 1 : 0) === i,
+          (j) =>
+            j.done &&
+            (i === 2 || !customers.find((c) => c.id === j.cid)?.blocked) &&
+            (j.reviewed ? 2 : j.request ? 1 : 0) === i,
         );
         return (
           <article key={name}>

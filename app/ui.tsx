@@ -1,4 +1,4 @@
-import { ReactNode, useRef } from "react";
+import { ReactNode, useRef, useState } from "react";
 import { ChevronRight, LucideIcon, ArrowLeft } from "lucide-react";
 import { get, go, set, toast, useApp } from "./store";
 import { Customer, Job, date, due, eur } from "./data";
@@ -270,6 +270,7 @@ export function Form({
   save: (v: Values) => void | boolean;
   button?: string;
 }) {
+  const [error, showError] = useState("");
   const ref = useRef<HTMLFormElement>(null),
     { handleSubmit } = useForm();
   function values() {
@@ -284,20 +285,53 @@ export function Form({
     <form
       ref={ref}
       autoComplete="off"
+      onInvalid={(e) => {
+        const el = e.target as HTMLInputElement;
+        const details = el.closest("details");
+        if (details) details.open = true;
+        showError(el.validationMessage);
+      }}
       onChange={() => {
+        showError("");
         get().drafts[get().route] = values();
       }}
       onSubmit={(event) =>
         handleSubmit(() => {
           const { route, drafts } = get();
+          set({ notice: "" });
           if (save(values()) !== false) {
             delete drafts[route];
+          } else if (get().notice) {
+            const msg = get().notice;
+            showError(msg);
+            set({ notice: "" });
+            const field = /number|phone/i.test(msg)
+              ? "phone"
+              : /amount|quote/i.test(msg)
+                ? "price"
+                : /value/i.test(msg)
+                  ? "value"
+                  : /review/i.test(msg)
+                    ? "reviewLink"
+                    : "";
+            const el = ref.current?.elements.namedItem(field);
+            if (el instanceof HTMLElement) {
+              const d = el.closest("details");
+              if (d) d.open = true;
+              el.setAttribute("aria-describedby", "save-error");
+              el.focus();
+            }
           }
         })(event)
       }
     >
       <article className="fields">
         {children}
+        {error && (
+          <p id="save-error" role="alert" className="danger">
+            {error}
+          </p>
+        )}
         <button className="btn primary">{button}</button>
       </article>
     </form>
@@ -307,8 +341,9 @@ export async function copy(s: string) {
   try {
     await navigator.clipboard.writeText(s);
     toast("Copied to clipboard");
+    return true;
   } catch {
-    prompt("Select and copy", s);
+    return prompt("Select and copy", s) !== null;
   }
 }
 export function removeCustomer(cid: string) {

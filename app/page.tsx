@@ -42,6 +42,7 @@ import { Icon, Row, Head, Title, Empty } from "./ui";
 import { Records } from "./records";
 import { Tools } from "./tools";
 import { Messages } from "./messages";
+import { QuickReview, startQuickReview } from "./quick";
 import { Reports } from "./reports";
 type Nav = [string, string, LucideIcon];
 const home: Nav = ["home", "Home", House],
@@ -69,13 +70,17 @@ const home: Nav = ["home", "Home", House],
     ["visit", "New appointment", CalendarPlus],
   ];
 function Home() {
-  const { jobs, customers, t, settings, visits } = useApp();
+  const { jobs, customers, t, settings, visits, drafts } = useApp();
+  const allowed = (j: Job) => !customers.find((c) => c.id === j.cid)?.blocked;
   const pending = jobs.filter(open),
     m = metrics(jobs, t.slice(0, 8) + "01", t);
   const n = jobs.filter((j) => j.status === "New enquiry").length,
-    f = pending.filter((j) => due(j, settings) && due(j, settings) <= t).length,
+    f = pending.filter(
+      (j) => allowed(j) && due(j, settings) && due(j, settings) <= t,
+    ).length,
     r = jobs.filter(
       (j) =>
+        allowed(j) &&
         j.done &&
         (!j.request || (reviewDue(j, settings) && reviewDue(j, settings) <= t)),
     ).length;
@@ -108,6 +113,22 @@ function Home() {
       <div className="today">
         <h1>Today</h1>
         <span>{date(t, "EEEE, d MMMM")}</span>
+      </div>
+      <div className="quick-actions">
+        <button onClick={() => startQuickReview()}>
+          <Star />
+          {Object.keys(drafts.quick || {}).length
+            ? "Resume review"
+            : "Quick review"}
+        </button>
+        <button onClick={() => go("enquiry")}>
+          <Inbox />
+          New enquiry
+        </button>
+        <button onClick={() => go("quote")}>
+          <FileText />
+          Record quote
+        </button>
       </div>
       <div className="dashboard">
         <article className="priorities">
@@ -257,6 +278,7 @@ function Screen() {
         </article>
       </>
     );
+  if (p === "quick") return <QuickReview />;
   if (p === "reports" || p === "marketing") return <Reports />;
   if (["templates", "message", "reviews", "qr"].includes(p))
     return <Messages />;

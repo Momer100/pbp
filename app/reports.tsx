@@ -13,9 +13,10 @@ import {
 import { Download, Printer } from "lucide-react";
 import { go, useApp } from "./store";
 import { metrics, date, days, day, booked, sum } from "./data";
+
 import { Head, Title, Row } from "./ui";
 export function Reports() {
-  const { jobs, t, route, settings: s } = useApp(),
+  const { jobs, quickHistory, t, route, settings: s } = useApp(),
     [range, pick] = useState("This month"),
     [start, a] = useState(day(t, -30)),
     [end, b] = useState(t);
@@ -54,6 +55,9 @@ export function Reports() {
   const valid = from && to && from <= to,
     m = metrics(jobs, from, to),
     width = valid ? Math.ceil((days(to, from) + 1) / 6) : 1;
+  m["Review requests"] += quickHistory.filter(
+    (r) => !r.jid && r.date >= from && r.date <= to,
+  ).length;
   const chart = valid
     ? Array.from(
         { length: Math.ceil((days(to, from) + 1) / width) },

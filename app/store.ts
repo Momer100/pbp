@@ -4,6 +4,7 @@ type Session = Data & {
   route: string;
   t: string;
 
+  quickHistory: { name: string; number: string; date: string; jid?: string }[];
   notice: string;
   alerts: string[];
   drafts: Record<string, Record<string, string>>;
@@ -15,6 +16,7 @@ export const fresh = (): Session => ({
   t: today(),
   route: "home",
 
+  quickHistory: [],
   notice: "",
   alerts: [],
   drafts: {},

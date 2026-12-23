@@ -31,10 +31,11 @@ function Calendar() {
     .filter((v) => !v.done)
     .map((v) => ({ ...v, to: "visit/" + v.id }));
   for (const j of jobs) {
+    const blocked = customers.find((c) => c.id === j.cid)?.blocked;
     for (const [d, title] of [
       [j.start, "Job · " + j.description],
-      [due(j, s), "Quote follow-up"],
-      [reviewDue(j, s), "Review reminder"],
+      [blocked ? "" : due(j, s), "Quote follow-up"],
+      [blocked ? "" : reviewDue(j, s), "Review reminder"],
     ]) {
       if (
         d &&
@@ -260,7 +261,7 @@ function Appointment() {
   );
 }
 export function Tools() {
-  const { route, settings: s, customers } = useApp(),
+  const { route, settings: s, customers, quickHistory: getHistory } = useApp(),
     p = route.split("/")[0];
   if (p === "calendar") return <Calendar />;
   if (p === "visit") return <Appointment />;
@@ -304,6 +305,7 @@ export function Tools() {
                 if (i === 3)
                   set({
                     drafts: {},
+                    quickHistory: getHistory.map((r) => ({ ...r, number: "" })),
                     customers: customers.map((c) => ({
                       ...c,
                       phone: c.phone.startsWith("Demo •") ? c.phone : "",
