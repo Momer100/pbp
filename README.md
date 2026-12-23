@@ -10,7 +10,7 @@ For production, run `npm run build`, then `npm start`. For code checks, run `npm
 
 ## Using the prototype
 
-Start at Today. Tap Demo for a guided walkthrough, simulated enquiry or reset. More contains reports, phone testing, templates and business settings. On desktop the sidebar also provides shortcuts.
+Start at Today. Tap Demo for a guided walkthrough, simulated enquiry or reset. More contains reports, templates and business settings. On desktop the sidebar also provides shortcuts.
 
 The App Router serves the management app at / and a public demonstration at /review. Hash navigation keeps one client session. No records are written to a server or browser database. Refresh restores fictional examples. The manifest supports standalone launch where available. There is no offline cache. An open tab can continue working offline until closed or reloaded.
 

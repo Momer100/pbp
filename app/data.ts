@@ -57,8 +57,8 @@ export const config = {
   navy: "#123252",
   accent: "#f59e0b",
   services: services.join(", "),
-  reviewLink: "",
-  tone: "Friendly",
+  reviewLink: "https://g.page/r/CYXZ3gu_Ev1NEBM/review",
+
   first: 2,
   final: 7,
   review: 3,

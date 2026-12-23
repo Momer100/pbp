@@ -39,3 +39,19 @@ test("phone validation and message encoding", () => {
     );
   }
 });
+test("booking moves the quote into booked totals without recording payment", () => {
+  const quote = jobs[1];
+  const accepted = {
+    ...quote,
+    status: "Job confirmed",
+    booked: t,
+    value: quote.price,
+    start: t,
+  };
+  const m = metrics([accepted], day(t, -7), t);
+  assert.equal(m.Booked, "€950");
+  assert.equal(m["Jobs booked"], 1);
+  assert.equal(m["Pending quotes"], 0);
+  assert.equal(m.Paid, "€0");
+  assert.equal(due(accepted, settings), "");
+});

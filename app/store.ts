@@ -3,8 +3,7 @@ import { seed, today, Job, Customer, Visit, Data, booked } from "./data";
 type Session = Data & {
   route: string;
   t: string;
-  recipient: string;
-  enabled: boolean;
+
   notice: string;
   alerts: string[];
   drafts: Record<string, Record<string, string>>;
@@ -15,8 +14,7 @@ export const fresh = (): Session => ({
   ...seed(today()),
   t: today(),
   route: "home",
-  recipient: "",
-  enabled: false,
+
   notice: "",
   alerts: [],
   drafts: {},
@@ -100,7 +98,7 @@ let backup: Session | undefined;
 export function tour(step: number): void {
   if (step === 0) {
     backup ??= get();
-    set({ ...fresh(), enabled: false });
+    set(fresh());
     set({ target: simulate() });
   }
   if (step < 0 || step > 10) {

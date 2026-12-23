@@ -19,7 +19,6 @@ import {
   CalendarPlus,
   X,
   MessageSquareText,
-  Smartphone,
   SlidersHorizontal,
   ArrowRight,
   ChevronRight,
@@ -58,7 +57,7 @@ const home: Nav = ["home", "Home", House],
   extras: Nav[] = [
     ["templates", "Message templates", MessageSquareText],
     settings,
-    ["phone", "Phone testing", Smartphone],
+
     demo,
   ],
   menu = [follow, reviews, calendar, reports, ...extras],
@@ -259,7 +258,7 @@ function Screen() {
       </>
     );
   if (p === "reports" || p === "marketing") return <Reports />;
-  if (["templates", "message", "reviews", "qr", "phone"].includes(p))
+  if (["templates", "message", "reviews", "qr"].includes(p))
     return <Messages />;
   if (["settings", "demo", "calendar", "visit"].includes(p)) return <Tools />;
   return <Records />;

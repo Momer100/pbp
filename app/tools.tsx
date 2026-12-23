@@ -22,7 +22,7 @@ import {
   fresh,
 } from "./store";
 import { Title, Empty, Tabs, Row, Head, Form, Field } from "./ui";
-import { tones } from "./messages";
+
 function Calendar() {
   const { jobs, customers, settings: s, visits, t } = useApp(),
     [mode, pick] = useState("7 days"),
@@ -303,8 +303,6 @@ export function Tools() {
                 const a = fresh();
                 if (i === 3)
                   set({
-                    enabled: false,
-                    recipient: "",
                     drafts: {},
                     customers: customers.map((c) => ({
                       ...c,
@@ -335,6 +333,15 @@ export function Tools() {
       <Form
         button="Save settings"
         save={(v) => {
+          if (
+            v.reviewLink &&
+            !/^https:\/\/(?:g\.page|(?:www\.|maps\.|search\.)?google\.(?:com|ie)|maps\.app\.goo\.gl)\//i.test(
+              v.reviewLink,
+            )
+          ) {
+            toast("Use a Google review link or leave it blank for preview.");
+            return false;
+          }
           if (+v.first >= +v.final || !v.services.trim()) {
             toast("Check services and follow-up dates.");
             return false;
@@ -394,12 +401,6 @@ export function Tools() {
           </label>
         </details>
         <Field
-          label="Default tone"
-          name="tone"
-          value={s.tone}
-          options={tones}
-        />
-        <Field
           label="First follow-up (days)"
           name="first"
           value={s.first}
@@ -424,7 +425,7 @@ export function Tools() {
           required
         />
         <Field
-          label="Future Google review URL (inactive)"
+          label="Google review link"
           name="reviewLink"
           type="url"
           value={s.reviewLink}
@@ -432,7 +433,7 @@ export function Tools() {
       </Form>
       <article>
         <Row to="templates">Message templates</Row>
-        <Row to="phone">Phone testing</Row>
+
         <Row to="demo">Demo controls</Row>
       </article>
     </>

@@ -51,6 +51,32 @@ test("simulate, quote, revise, follow up, book, complete, review and reset", asy
   await p.getByLabel("Start date").fill(today());
   await click("Confirm job");
   await expect(p.getByText(/Final follow-up ·/)).toHaveCount(0);
+
+  await click("Customers");
+  await expect(
+    p.locator(".row").filter({ hasText: "Ronan Walsh" }),
+  ).toContainText("Booked");
+  await click("Jobs");
+  await expect(
+    p.locator(".row").filter({ hasText: "Ronan Walsh" }),
+  ).toContainText("Booked");
+  await click("More");
+  await click("Calendar");
+  await expect(
+    p.locator(".row").filter({ hasText: "Ronan Walsh" }),
+  ).toContainText("Job ·");
+  await click("More");
+  await click("Follow-ups");
+  await expect(
+    p.locator(".row").filter({ hasText: "Ronan Walsh" }),
+  ).toContainText("Contact recorded");
+  await expect(
+    p
+      .locator("article")
+      .filter({ hasNotText: "Completed" })
+      .filter({ hasText: "Ronan Walsh" }),
+  ).toHaveCount(0);
+  await p.locator(".row").filter({ hasText: "Ronan Walsh" }).click();
   await click("Complete job");
   await click("Mark completed");
   await click("Request review");
@@ -64,29 +90,53 @@ test("simulate, quote, revise, follow up, book, complete, review and reset", asy
   await click("Reset demonstration");
   await expect(p.getByText("2 new enquiries")).toBeVisible();
 });
-test("report and CSV, test phone safeguard", async ({ page: p }) => {
+test("CSV and direct customer contact", async ({ page: p }) => {
   await btn(p, "More").click();
   await btn(p, "Reports").click();
   await p.getByLabel("Range", { exact: true }).selectOption("Last 90 days");
   const dl = p.waitForEvent("download");
   await btn(p, "Export CSV").click();
   expect((await dl).suggestedFilename()).toMatch(/csv$/);
-  await btn(p, "More").click();
-  await btn(p, "Phone testing").click();
-  await p.getByLabel("Test number", { exact: true }).fill("+442079460123");
-  await expect(btn(p, "Confirm & enable testing")).toBeDisabled();
-  await p.locator("input[type=checkbox]").check();
-  await btn(p, "Confirm & enable testing").click();
   await btn(p, "Home").click();
   await p
     .getByText(/review request/)
     .first()
     .click();
   await p.getByText("Rachel Adams").first().click();
-  await btn(p, "Open WhatsApp").click();
-  await expect(p.locator("a")).toHaveAttribute(
+  await expect(p.getByLabel("Message draft")).toHaveValue(/g.page/);
+  await btn(p, "Add phone number").click();
+  await p.getByLabel("Phone", { exact: true }).fill("+442079460123");
+  await btn(p, "Save number").click();
+  await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
+    "href",
+    /^sms:\+442079460123\?body=.*g.page/,
+  );
+  await expect(p.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute(
     "href",
     /^https:\/\/wa.me\/442079460123\?text=/,
+  );
+  await btn(p, "Back").click();
+  await expect(
+    p.getByRole("heading", { name: "Reviews", exact: true }),
+  ).toBeVisible();
+});
+test("single contact selection and dialler", async ({ page: p }) => {
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "contacts", {
+      value: {
+        select: async () => [
+          { name: ["Test Contact"], tel: ["+442079460123"] },
+        ],
+      },
+    }),
+  );
+  await btn(p, "Customers").click();
+  await btn(p, "Import contact").click();
+  await expect(p.getByLabel("First name")).toHaveValue("Test");
+  await btn(p, "Confirm import").click();
+  await expect(p.getByRole("link", { name: "Call" })).toHaveAttribute(
+    "href",
+    "tel:+442079460123",
   );
 });
 test("guided demo exits into untouched data", async ({ page: p }) => {

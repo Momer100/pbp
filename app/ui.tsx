@@ -19,7 +19,7 @@ export function Icon({
 export function Title({
   children,
   action,
-  back = false,
+  back = true,
 }: {
   children: ReactNode;
   action?: ReactNode;

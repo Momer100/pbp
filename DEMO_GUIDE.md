@@ -4,7 +4,7 @@ Allow about 90 seconds. Tap **Demo → Start guided demo**. Use Next in the guid
 
 1. Show the website enquiry from Dundalk. Open it to see the customer and requested work.
 2. Advance to the quotation. Ask the painter for a demo amount. Enter it and tap **Mark quote as sent**. This only records the decision.
-3. Show Upcoming in Follow-ups. Advance to the editable message. Leave phone testing off.
+3. Show Upcoming in Follow-ups. Advance to the editable message.
 4. Advance to the booking. Confirm the agreed amount, choose today and tap **Confirm job**.
 5. Advance past the booking to simulate completion today. Open the personalised review draft and then the QR code. Scanning opens a demo page with no submission form.
 6. Show the enquiry, booking and outstanding totals in Reports. Finish to return to your original data.

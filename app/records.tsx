@@ -52,8 +52,10 @@ import {
   removeCustomer,
 } from "./ui";
 export function Picker({
+  directory = false,
   onPick,
 }: {
+  directory?: boolean;
   onPick: (name: string, num: string) => void;
 }) {
   const [hint, show] = useState(""),
@@ -71,6 +73,11 @@ export function Picker({
       }
     ).contacts;
     if (!api?.select || !isSecureContext) {
+      if (directory) {
+        go("import");
+        toast("Enter the contact details below.");
+        return;
+      }
       show(
         "Contact picker unavailable. Enter a name and paste a number below.",
       );
@@ -79,6 +86,11 @@ export function Picker({
     try {
       const [v] = await api.select(["name", "tel"], { multiple: false });
       if (!v) return;
+      if ((v.tel?.length ?? 0) <= 1) {
+        onPick(v.name?.[0] || "", v.tel?.[0] || "");
+        setNumbers([]);
+        return;
+      }
       setName(v.name?.[0] || "");
       setNumbers(v.tel || []);
       if (!v.tel?.length) show("No number available. Enter manually below.");
@@ -92,12 +104,14 @@ export function Picker({
     <>
       <button className="btn" onClick={pick}>
         <ContactRound />
-        Choose a contact
+        {directory ? "Import contact" : "Choose a contact"}
       </button>
-      <p>
-        Authorised test contacts only. Don’t import real clients. Details
-        disappear on refresh.
-      </p>
+      {!directory && (
+        <p>
+          Choose one authorised contact. Check the details before saving.
+          Changes last until refresh.
+        </p>
+      )}
       {hint && <p>{hint}</p>}
       {numbers.map((n) => (
         <button
@@ -145,16 +159,18 @@ function Directory({ people, initial }: { people: boolean; initial: string }) {
             : f === "All" || j.status === f;
   const result = people
     ? list.flatMap((c) => {
-        const j = jobs.find(
-          (j) => j.cid === c.id && (f === "Archived" || match(j)),
-        );
+        const j =
+          (f === "All"
+            ? jobs.find((j) => j.cid === c.id && j.status === "Job confirmed")
+            : undefined) ??
+          jobs.find((j) => j.cid === c.id && (f === "Archived" || match(j)));
         return !j && !["All", "Archived"].includes(f)
           ? []
           : [
               <Row
                 key={c.id}
                 icon={<Avatar c={c} />}
-                sub={c.town + (c.test ? " · Test contact" : "")}
+                sub={c.town + (c.test ? " · Imported" : "")}
                 to={"person/" + c.id}
                 end={j && <Badge>{j.status}</Badge>}
               >
@@ -193,10 +209,18 @@ function Directory({ people, initial }: { people: boolean; initial: string }) {
         </div>
         <div className="actions">
           {people ? (
-            <button className="btn" onClick={() => go("import")}>
-              <ContactRound />
-              Import contact
-            </button>
+            <Picker
+              directory
+              onPick={(name, num) => {
+                const [first, ...rest] = name.trim().split(/\s+/);
+                get().drafts.import = {
+                  first,
+                  last: rest.join(" "),
+                  phone: num,
+                };
+                go("import");
+              }}
+            />
           ) : (
             <button className="btn" onClick={() => go("enquiry")}>
               <InboxIcon />
@@ -337,9 +361,9 @@ function ContactForm({
           if (
             !v.cid &&
             (!z.string().min(1).safeParse(name).success ||
-              (test && !phone(v.phone, "353")))
+              ((importing || v.phone) && !phone(v.phone, "353")))
           ) {
-            toast("Enter a name and a valid Irish or UK test number.");
+            toast("Enter a name and a valid Irish or UK number.");
             return false;
           }
           const person = customers.find((a) => a.id === v.cid) ?? {
@@ -406,7 +430,7 @@ function ContactForm({
           type="tel"
           placeholder="+353"
           name="phone"
-          value={c?.phone || picked[1]}
+          value={c?.phone.startsWith("Demo") ? "" : c?.phone || picked[1]}
         />
         <Field label="Town" name="town" value={c?.town} />
         {enquiry && (
@@ -657,7 +681,9 @@ function WorkForm({ j, c, kind }: { j?: Job; c?: Customer; kind: string }) {
                       onChange={(e) => change(e.target.value)}
                     >
                       {statuses.map((i) => (
-                        <option key={i}>{i}</option>
+                        <option key={i} value={i}>
+                          {i === "Job confirmed" ? "Booked" : i}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -724,7 +750,7 @@ function WorkForm({ j, c, kind }: { j?: Job; c?: Customer; kind: string }) {
                 />
                 <Field
                   label="Start date"
-                  required={accept}
+                  required={accept || status === "Job confirmed"}
                   name="start"
                   type="date"
                   value={j?.start}
@@ -844,7 +870,8 @@ function IconClock() {
   );
 }
 function Details({ c, j }: { c: Customer; j?: Job }) {
-  const { jobs, settings: s, t, enabled, recipient } = useApp();
+  const { jobs, settings: s, t } = useApp();
+  const number = phone(c.phone, "353");
   const list = jobs.filter((a) => a.cid === c.id),
     d = j && due(j, s);
   const update = (v: Partial<Job>, note: string) => {
@@ -870,7 +897,7 @@ function Details({ c, j }: { c: Customer; j?: Job }) {
         <Row
           icon={<Avatar c={c} />}
           to={j ? "person/" + c.id : "customer/" + c.id}
-          sub={c.town + (c.test ? " · Test contact" : "")}
+          sub={c.town + (c.test ? " · Imported" : "")}
           end={j && <Badge>{j.status}</Badge>}
         >
           {c.name}
@@ -941,17 +968,16 @@ function Details({ c, j }: { c: Customer; j?: Job }) {
           <p>Do not contact</p>
         ) : (
           <div className="actions">
-            <button
-              className="btn"
-              onClick={() => {
-                if (!enabled || !recipient) return go("phone");
-                if (confirm("Call authorised test number " + recipient + "?"))
-                  location.href = "tel:" + recipient;
-              }}
-            >
-              <Phone />
-              Test call
-            </button>
+            {number ? (
+              <a className="btn" href={"tel:" + number}>
+                <Phone />
+                Call
+              </a>
+            ) : (
+              <button className="btn" onClick={() => go("number/" + c.id)}>
+                Add number
+              </button>
+            )}
             <button
               className="btn"
               onClick={() => go("message/" + (j?.id || "") + "/0/" + c.id)}
@@ -1144,6 +1170,34 @@ export function Records() {
     [p, id, cid] = route.split("/"),
     j = jobs.find((a) => a.id === id),
     c = customers.find((a) => a.id === (j?.cid || cid || id));
+  if (p === "number" && c)
+    return (
+      <>
+        <Title>Add phone number</Title>
+        <Form
+          button="Save number"
+          save={(v) => {
+            const number = phone(v.phone, "353");
+            if (!number) {
+              toast("Enter an Irish number or include +44 for the UK.");
+              return false;
+            }
+            saveCustomer({ ...c, phone: number });
+            if (history.state?.inside) history.back();
+            else go("person/" + c.id);
+          }}
+        >
+          <h2>{c.name}</h2>
+          <Field
+            label="Phone"
+            name="phone"
+            type="tel"
+            required
+            placeholder="+353"
+          />
+        </Form>
+      </>
+    );
   if (["customers", "jobs", "enquiries"].includes(p))
     return (
       <Directory
