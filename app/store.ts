@@ -4,7 +4,13 @@ type Session = Data & {
   route: string;
   t: string;
 
-  quickHistory: { name: string; number: string; date: string; jid?: string }[];
+  quickHistory: {
+    name: string;
+    number: string;
+    date: string;
+    jid?: string;
+    reviewed?: string;
+  }[];
   notice: string;
   alerts: string[];
   drafts: Record<string, Record<string, string>>;

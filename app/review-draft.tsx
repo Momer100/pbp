@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Copy, MessageSquareText } from "lucide-react";
+import { Sms } from "./sms";
+import { Copy } from "lucide-react";
 import { Customer, Job } from "./data";
 import { get, go, saveJob, set, toast, useApp } from "./store";
 import { Title, copy, Empty } from "./ui";
@@ -18,7 +19,7 @@ export function ReviewDraft({
   const url =
     tour >= 0 || !s.reviewLink ? location.origin + "/review" : s.reviewLink;
   const first = customer?.name.trim().split(/\s+/)[0];
-  const signature = s.owner.trim() || "Larry";
+  const signature = s.business;
   const template = s.templates[reminder ? 8 : 7];
   const initial = template
     ? template
@@ -28,9 +29,6 @@ export function ReviewDraft({
         .replaceAll("{work}", job?.description || "our work")
     : `Hi${first ? " " + first : ""}, ${reminder ? "if you have a moment, I’d love to hear how the work turned out." : "thanks again for choosing " + s.business + "."} If you have a minute, I’d really appreciate an honest Google review.\n\n${url}\n\nThanks,\n${signature}`;
   const [text, edit] = useState(drafts[route]?.text ?? initial);
-  const ios =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   function sent() {
     if (job)
       saveJob(
@@ -49,7 +47,7 @@ export function ReviewDraft({
       }));
     delete get().drafts[route];
     go("reviews", true);
-    toast("Recorded as sent");
+    toast("Marked as sent");
   }
   return (
     <>
@@ -83,18 +81,7 @@ export function ReviewDraft({
               }}
             />
           </label>
-          {text.trim() && (
-            <a
-              className="btn primary"
-              href={
-                "sms:" + (ios ? "&" : "?") + "body=" + encodeURIComponent(text)
-              }
-              onClick={() => setTimeout(() => ask(true), 0)}
-            >
-              <MessageSquareText />
-              Send as SMS
-            </a>
-          )}
+          <Sms body={text} onOpen={() => ask(true)} />
           <button
             className="btn"
             disabled={!text.trim()}

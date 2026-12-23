@@ -1,3 +1,5 @@
+import { readContact } from "./contact";
+import { ClipboardPaste } from "lucide-react";
 import { useState } from "react";
 import {
   Inbox as InboxIcon,
@@ -60,116 +62,131 @@ export function Picker({
   const [hint, show] = useState(""),
     [numbers, setNumbers] = useState<string[]>([]),
     [name, setName] = useState("");
-  async function pick() {
-    const api = (
-      navigator as Navigator & {
-        contacts?: {
-          select: (
-            fields: string[],
-            options: { multiple: boolean },
-          ) => Promise<{ name?: string[]; tel?: string[] }[]>;
-        };
-      }
-    ).contacts;
-    if (!api?.select || !isSecureContext) return;
+  const [manual, manualSet] = useState(false);
+  const api = (
+    navigator as Navigator & {
+      contacts?: {
+        select: (
+          fields: string[],
+          options: { multiple: false },
+        ) => Promise<{ name?: string[]; tel?: string[] }[]>;
+      };
+    }
+  ).contacts;
+  const native =
+    window.isSecureContext &&
+    window.top === window.self &&
+    typeof api?.select === "function";
+  function fill(name: string, numbers: string[]) {
     setNumbers([]);
     show("");
+    manualSet(false);
+    if (numbers.length <= 1) {
+      onPick(name, numbers[0] || "");
+      return;
+    }
+    setName(name);
+    setNumbers(numbers);
+  }
+  function parse(raw: string, file = false) {
     try {
-      const [v] = await api.select(["name", "tel"], { multiple: false });
-      if (!v) return;
-      if ((v.tel?.length ?? 0) <= 1) {
-        onPick(v.name?.[0] || "", v.tel?.[0] || "");
-        setNumbers([]);
-        return;
-      }
-      setName(v.name?.[0] || "");
-      setNumbers([...new Set(v.tel)]);
+      const result = readContact(raw, file);
+      fill(result.name, result.numbers);
+    } catch (e) {
+      show(e instanceof Error ? e.message : "Enter the number below.");
+      setNumbers([]);
+    }
+  }
+  async function paste() {
+    try {
+      parse(await navigator.clipboard.readText());
+    } catch {
+      manualSet(true);
+      show("Press and hold in the box, then choose Paste.");
+    }
+  }
+  async function pick() {
+    if (!native || !api) return;
+    try {
+      const [c] = await api.select(["name", "tel"], { multiple: false });
+      if (c) fill(c.name?.[0] || "", [...new Set(c.tel || [])]);
     } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      show(
-        "Selection cancelled or permission denied. You can enter details manually.",
-      );
+      if (!(error instanceof DOMException && error.name === "AbortError"))
+        show(
+          "Contacts unavailable. Copy a number from Recents and tap Paste contact.",
+        );
     }
   }
   return (
     <>
-      {isSecureContext &&
-      "contacts" in navigator &&
-      typeof (navigator.contacts as { select?: unknown })?.select ===
-        "function" ? (
-        <button className="btn" onClick={pick}>
-          <ContactRound />
-          Choose a contact
+      <div className="actions">
+        {native && (
+          <button className="btn" onClick={pick}>
+            <ContactRound />
+            Choose a contact
+          </button>
+        )}
+        <button className="btn" onClick={paste}>
+          <ClipboardPaste />
+          Paste contact
         </button>
-      ) : (
-        <>
+        {!native && (
           <button
             className="btn"
             onClick={() => document.getElementById("contact-file")?.click()}
           >
             <ContactRound />
-            Choose a contact file
+            Contact file
           </button>
+        )}
+      </div>
+      {!native && (
+        <p>
+          Copy a number from recent calls or a name and number from Contacts,
+          then tap Paste contact.
+        </p>
+      )}
+      <input
+        hidden
+        id="contact-file"
+        type="file"
+        accept=".vcf,text/vcard,text/x-vcard"
+        onChange={async (e) => {
+          const f = e.currentTarget.files?.[0];
+          e.currentTarget.value = "";
+          if (!f) return;
+          if (f.size > 5000000)
+            return show("Choose a single .vcf contact file.");
+          try {
+            parse(await f.text(), true);
+          } catch {
+            show("Couldn’t read this file. Try pasting a number.");
+          }
+        }}
+      />
+      {hint && <p role="status">{hint}</p>}
+      {manual && (
+        <label>
+          Paste contact details
           <input
-            hidden
-            id="contact-file"
-            type="file"
-            accept=".vcf,text/vcard,text/x-vcard"
-            onChange={async (e) => {
-              const f = e.currentTarget.files?.[0];
-              e.currentTarget.value = "";
-              if (!f) return;
-              show("");
-              setNumbers([]);
-              try {
-                if (f.size > 5000000) throw Error();
-                const content = (await f.text()).replace(/\r?\n[ \t]/g, "");
-                if (content.match(/^BEGIN:VCARD/gim)?.length !== 1)
-                  throw Error();
-                const name =
-                  content
-                    .match(/^(?:item\d+\.)?FN(?:;[^:]*)?:(.*)$/im)?.[1]
-                    ?.trim() || "";
-                const nums = [
-                  ...new Set(
-                    Array.from(
-                      content.matchAll(
-                        /^(?:item\d+\.)?TEL(?:;[^:\n]*)?:(?:tel:)?(.*)$/gim,
-                      ),
-                      (m) => m[1].trim(),
-                    ).filter(Boolean),
-                  ),
-                ];
-                if (nums.length < 2) onPick(name, nums[0] || "");
-                else {
-                  setName(name);
-                  setNumbers(nums);
-                }
-              } catch {
-                show("Choose a single .vcf contact or paste a number below.");
-              }
+            autoComplete="off"
+            onPaste={(e) => {
+              e.preventDefault();
+              parse(e.clipboardData.getData("text/plain"));
             }}
           />
-          <p>
-            This browser can’t open Contacts directly. Share one contact from
-            Contacts to Files, then choose its .vcf file here, or paste a number
-            below.
-          </p>
-        </>
+        </label>
       )}
-      {hint && <p>{hint}</p>}
-      {numbers.map((n) => (
-        <button
-          className="btn"
-          key={n}
-          onClick={() => {
-            onPick(name, n);
-            setNumbers([]);
-          }}
-        >
-          {name} · {n}
-        </button>
-      ))}
+      {numbers.length > 0 && (
+        <article>
+          <h2>Choose a number {name && "for " + name}</h2>
+          {numbers.map((n) => (
+            <button key={n} className="btn" onClick={() => fill(name, [n])}>
+              {n}
+            </button>
+          ))}
+        </article>
+      )}
     </>
   );
 }
@@ -361,9 +378,15 @@ function ContactForm({ c, enquiry }: { c?: Customer; enquiry: boolean }) {
       {!c && (
         <Picker
           onPick={(name, num) => {
-            delete get().drafts[route];
+            const existing = get().drafts[route] || {};
+            get().drafts[route] = {
+              ...existing,
+              name: name || existing.name || "",
+              phone: num,
+              cid: "",
+            };
             setError("");
-            pick([name, num]);
+            pick([name, num, String(Date.now())]);
           }}
         />
       )}
@@ -1064,7 +1087,16 @@ function Details({ c, j }: { c: Customer; j?: Job }) {
             )}
             <button
               className="btn"
-              onClick={() => go("message/" + (j?.id || "") + "/0/" + c.id)}
+              onClick={() =>
+                go(
+                  "message/" +
+                    (j?.id || "") +
+                    "/" +
+                    (j?.done ? 9 : j && booked(j) ? 5 : 0) +
+                    "/" +
+                    c.id,
+                )
+              }
             >
               <MessageSquare />
               Message

@@ -50,7 +50,7 @@ export const sources = [
   "Unknown",
 ];
 export const config = {
-  business: "ProBrush Painters",
+  business: "Pro Brush Painters",
   owner: "",
   phone: "",
   logo: "/roller.svg",

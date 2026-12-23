@@ -55,3 +55,19 @@ test("booking moves the quote into booked totals without recording payment", () 
   assert.equal(m.Paid, "€0");
   assert.equal(due(accepted, settings), "");
 });
+import { readContact } from "../app/contact";
+test("contact clipboard and vCard parsing", () => {
+  assert.deepEqual(readContact("Jane Ryan\nMobile: +44 20 7946 0123"), {
+    name: "Jane Ryan",
+    numbers: ["+442079460123"],
+  });
+  assert.equal(readContact("+442079460123").name, "");
+  assert.equal(
+    readContact(
+      "BEGIN:VCARD\r\nN:Ryan;Jane;;;\r\nTEL;TYPE=CELL:tel:+442079460123\r\nEND:VCARD",
+      true,
+    ).name,
+    "Jane Ryan",
+  );
+  assert.throws(() => readContact("BEGIN:VCARD\nBEGIN:VCARD", true));
+});

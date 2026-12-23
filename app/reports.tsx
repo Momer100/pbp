@@ -58,6 +58,9 @@ export function Reports() {
   m["Review requests"] += quickHistory.filter(
     (r) => !r.jid && r.date >= from && r.date <= to,
   ).length;
+  m["Reviews confirmed"] += quickHistory.filter(
+    (r) => r.reviewed && r.reviewed >= from && r.reviewed <= to,
+  ).length;
   const chart = valid
     ? Array.from(
         { length: Math.ceil((days(to, from) + 1) / width) },

@@ -1,3 +1,4 @@
+import { Sms } from "./sms";
 import { useState, useRef } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { QrCode, Copy, Download, Expand, Star } from "lucide-react";
@@ -94,7 +95,10 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
   const number = phone(c.phone, "353"),
     [kind, choose] = useState(draft ? +draft.kind : k),
     [text, edit] = useState<string | undefined>(draft?.text);
-  const v = visits.find((v) => !v.done && v.cid === c.id);
+  const visitId = route.split("/")[4];
+  const v = visits.find(
+    (v) => !v.done && v.cid === c.id && (!visitId || v.id === visitId),
+  );
   const work =
     j?.service === "Bedroom painting" && j.rooms
       ? "painting your " + j.rooms + " bedroom" + (j.rooms === 1 ? "" : "s")
@@ -226,43 +230,22 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
             onChange={(e) => change(kind, e.target.value)}
           />
         </label>
-        {number ? (
-          <>
-            <p>
-              {c.name} · {number}
-            </p>
-            {msg.trim() && (
-              <>
-                <a
-                  className="btn primary"
-                  onClick={() => hand(true)}
-                  href={link(
-                    number,
-                    msg,
-                    false,
-                    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-                      (navigator.platform === "MacIntel" &&
-                        navigator.maxTouchPoints > 1),
-                  )}
-                >
-                  Send as SMS
-                </a>
-                <a
-                  className="btn"
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => hand(true)}
-                  href={link(number, msg, true, false)}
-                >
-                  Open WhatsApp
-                </a>
-              </>
-            )}
-          </>
-        ) : (
-          <button className="btn" onClick={() => go("number/" + c.id)}>
-            Add phone number
-          </button>
+        {number && (
+          <p>
+            {c.name} · {number}
+          </p>
+        )}
+        <Sms body={msg} number={number} onOpen={() => hand(true)} />
+        {number && msg.trim() && (
+          <a
+            className="btn"
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => hand(true)}
+            href={link(number, msg, true, false)}
+          >
+            Open WhatsApp
+          </a>
         )}
         <button
           className="btn"
@@ -374,16 +357,40 @@ export function Messages() {
           Show QR code
         </button>
       </div>
+      <a
+        className="btn"
+        target="_blank"
+        rel="noreferrer"
+        href="https://www.google.com/maps/search/?api=1&query=ProBrush%20Painters%20Dundalk%20Ireland"
+      >
+        Check reviews on Google Maps ↗
+      </a>
       {quickHistory.length > 0 && (
         <article>
-          <details>
-            <summary>Other requests sent ({quickHistory.length})</summary>
-            {quickHistory.map((v, i) => (
-              <p key={i}>
-                {v.name || v.number || "SMS"} · {date(v.date)}
+          <Head>Other requests sent</Head>
+          {quickHistory.map((v, i) => (
+            <div key={i}>
+              <p>
+                {v.name || "SMS request"} · Sent {date(v.date)}
+                {v.reviewed ? " · Review received " + date(v.reviewed) : ""}
               </p>
-            ))}
-          </details>
+              {!v.reviewed && (
+                <button
+                  className="link"
+                  onClick={() => {
+                    if (confirm("Have you seen this review on Google?"))
+                      set({
+                        quickHistory: quickHistory.map((r, index) =>
+                          i === index ? { ...r, reviewed: t } : r,
+                        ),
+                      });
+                  }}
+                >
+                  Confirm review received
+                </button>
+              )}
+            </div>
+          ))}
         </article>
       )}
       {["Completed jobs", "Pending", "Completed reviews"].map((name, i) => {
@@ -407,6 +414,7 @@ export function Messages() {
                   }
                   sub={
                     j.description +
+                    (j.request ? " · Sent " + date(j.request) : "") +
                     (i === 1
                       ? j.reminded
                         ? " · Reminded"
@@ -421,9 +429,10 @@ export function Messages() {
                 {i === 1 && (
                   <button
                     className="link"
-                    onClick={() =>
-                      saveJob({ ...j, reviewed: t }, "Review confirmed")
-                    }
+                    onClick={() => {
+                      if (confirm("Have you seen this review on Google?"))
+                        saveJob({ ...j, reviewed: t }, "Review confirmed");
+                    }}
                   >
                     Confirm review received
                   </button>

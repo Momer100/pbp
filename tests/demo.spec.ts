@@ -44,7 +44,10 @@ test("simulate, quote, revise, follow up, book, complete, review and reset", asy
   await expect(p.getByText(/Quote revised/)).toBeVisible();
   await click("Prepare follow-up");
   await expect(p.getByLabel("Message draft")).toHaveValue(/Hi Ronan/);
-  await expect(p.locator("a")).toHaveCount(0);
+  await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
+    "href",
+    /^sms:[?&]body=/,
+  );
   await expect(btn(p, "Yes, I sent it")).toHaveCount(0);
   await p.evaluate(() =>
     Object.defineProperty(navigator, "clipboard", {
@@ -273,17 +276,111 @@ test("unsupported browser imports one phone contact file", async ({
   await btn(p, "Customers").click();
   await expect(btn(p, "Import contact")).toHaveCount(0);
   await btn(p, "Add customer").click();
-  await p
-    .locator("#contact-file")
-    .setInputFiles({
-      name: "Jake.vcf",
-      mimeType: "text/vcard",
-      buffer: Buffer.from(
-        "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Jake Test\r\nTEL;TYPE=CELL:+442079460123\r\nEND:VCARD",
-      ),
-    });
+  await p.locator("#contact-file").setInputFiles({
+    name: "Jake.vcf",
+    mimeType: "text/vcard",
+    buffer: Buffer.from(
+      "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Jake Test\r\nTEL;TYPE=CELL:+442079460123\r\nEND:VCARD",
+    ),
+  });
   await expect(p.getByLabel("Name", { exact: true })).toHaveValue("Jake Test");
   await expect(p.getByLabel("Phone", { exact: true })).toHaveValue(
     "+442079460123",
   );
+});
+test("all ten message types offer SMS and copy without a phone number", async ({
+  page: p,
+}) => {
+  for (let k = 0; k < 10; k++) {
+    const job =
+      k === 7
+        ? "j0"
+        : k === 8
+          ? "j11"
+          : k === 4
+            ? "j2"
+            : k === 3
+              ? "j1"
+              : k === 5
+                ? "j3"
+                : "j4";
+    await p.evaluate(
+      (hash) => {
+        location.hash = hash;
+      },
+      "message/" + job + "/" + k,
+    );
+    await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
+      "href",
+      /^sms:\?body=/,
+    );
+    await expect(btn(p, "Copy message")).toBeVisible();
+    await expect(p.getByLabel("Message draft")).toHaveValue(
+      /Pro Brush Painters$/,
+    );
+    await expect(p.getByText("Add phone number")).toHaveCount(0);
+    await btn(p, "Home").click();
+    await expect(p.locator("h1")).toHaveText("Today");
+  }
+});
+test("sent and received are separate decisions", async ({ page: p }) => {
+  await btn(p, "Reviews").click();
+  await expect(p.getByRole("link", { name: /Check reviews/ })).toHaveAttribute(
+    "href",
+    /google.com\/maps\/search/,
+  );
+  await btn(p, "Request a review").click();
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: async () => {} },
+    }),
+  );
+  await btn(p, "Copy message").click();
+  await btn(p, "Yes, I sent it").click();
+  await expect(p.getByText(/SMS request · Sent/)).toBeVisible();
+  p.once("dialog", (d) => d.accept());
+  await btn(p, "Confirm review received").click();
+  await expect(
+    p.getByText(/SMS request · Sent.*Review received/),
+  ).toBeVisible();
+});
+test("Samsung-style fallback pastes a caller without losing a typed name", async ({
+  page: p,
+}) => {
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: { readText: async () => "+44 20 7946 0123" },
+    }),
+  );
+  await btn(p, "Customers").click();
+  await btn(p, "Add customer").click();
+  await p.getByLabel("Name", { exact: true }).fill("Jane");
+  await btn(p, "Paste contact").click();
+  await expect(p.getByLabel("Phone", { exact: true })).toHaveValue(
+    "+442079460123",
+  );
+  await expect(p.getByLabel("Name", { exact: true })).toHaveValue("Jane");
+});
+test("clipboard denied supports manual contact paste", async ({ page: p }) => {
+  await p.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        readText: async () => {
+          throw Error();
+        },
+      },
+    }),
+  );
+  await btn(p, "Customers").click();
+  await btn(p, "Add customer").click();
+  await btn(p, "Paste contact").click();
+  await p.getByLabel("Paste contact details").evaluate((el) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", "Jane Ryan\n+442079460123");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+    );
+  });
+  await expect(p.getByLabel("Name", { exact: true })).toHaveValue("Jane Ryan");
 });

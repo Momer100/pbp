@@ -237,6 +237,21 @@ function Appointment() {
       </Form>
       {v && (
         <>
+          {!customers.find((c) => c.id === v.cid)?.blocked && (
+            <div className="actions">
+              {[2, 6].map((kind) => (
+                <button
+                  key={kind}
+                  className="btn"
+                  onClick={() =>
+                    go(["message", j?.id || "", kind, v.cid, v.id].join("/"))
+                  }
+                >
+                  {kind === 2 ? "Text confirmation" : "Text reminder"}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             className="btn"
             onClick={() => {
