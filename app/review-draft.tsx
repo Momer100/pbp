@@ -77,7 +77,11 @@ export function ReviewDraft({
               value={text}
               onChange={(e) => {
                 edit(e.target.value);
-                get().drafts[route] = { text: e.target.value };
+                get().drafts[route] = {
+                  ...get().drafts[route],
+                  kind: reminder ? "8" : "7",
+                  text: e.target.value,
+                };
               }}
             />
           </label>

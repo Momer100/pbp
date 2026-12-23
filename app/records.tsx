@@ -63,6 +63,7 @@ export function Picker({
     [numbers, setNumbers] = useState<string[]>([]),
     [name, setName] = useState("");
   const [manual, manualSet] = useState(false);
+  const [denied, setDenied] = useState(false);
   const api = (
     navigator as Navigator & {
       contacts?: {
@@ -111,10 +112,11 @@ export function Picker({
       const [c] = await api.select(["name", "tel"], { multiple: false });
       if (c) fill(c.name?.[0] || "", [...new Set(c.tel || [])]);
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError"))
-        show(
-          "Contacts unavailable. Copy a number from Recents and tap Paste contact.",
-        );
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      setDenied(true);
+      show(
+        "Contacts unavailable. Copy a number from Recents and tap Paste contact.",
+      );
     }
   }
   return (
@@ -130,7 +132,7 @@ export function Picker({
           <ClipboardPaste />
           Paste contact
         </button>
-        {!native && (
+        {(!native || denied) && (
           <button
             className="btn"
             onClick={() => document.getElementById("contact-file")?.click()}
@@ -140,7 +142,7 @@ export function Picker({
           </button>
         )}
       </div>
-      {!native && (
+      {(!native || denied) && (
         <p>
           Copy a number from recent calls or a name and number from Contacts,
           then tap Paste contact.

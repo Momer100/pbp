@@ -245,6 +245,7 @@ test("denied contact permission falls back to two fields", async ({
   await btn(p, "Customers").click();
   await btn(p, "Add customer").click();
   await btn(p, "Choose a contact").click();
+  await expect(btn(p, "Contact file")).toBeVisible();
   await expect(p.locator("form input:visible")).toHaveCount(2);
   await p.getByLabel("Name", { exact: true }).fill("Jake");
   await p.getByLabel("Phone", { exact: true }).fill("123");
@@ -383,4 +384,12 @@ test("clipboard denied supports manual contact paste", async ({ page: p }) => {
     );
   });
   await expect(p.getByLabel("Name", { exact: true })).toHaveValue("Jane Ryan");
+});
+test("reopen review edited through message menu", async ({ page: p }) => {
+  await p.evaluate(() => (location.hash = "message/j0/0"));
+  await p.getByLabel("Message type").selectOption("7");
+  await p.getByLabel("Message draft").fill("Edited review");
+  await btn(p, "Home").click();
+  await p.goBack();
+  await expect(p.getByLabel("Message draft")).toHaveValue("Edited review");
 });
