@@ -257,6 +257,13 @@ nav .add svg {
   min-height: 42px;
   margin-bottom: 15px;
 }
+.today h1 {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.today {
+  flex-wrap: wrap;
+}
 .today span {
   font-size: 0.9375rem;
   color: var(--muted);
