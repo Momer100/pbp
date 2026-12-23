@@ -275,12 +275,13 @@ test("quick review chooses one of multiple contact numbers", async ({
   );
   await btn(p, "Quick review").click();
   await btn(p, "+442079460124").click();
+  await expect(p.getByText("Did you send the text?")).toBeVisible();
+  await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveCount(0);
+  await btn(p, "Not yet").click();
   await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
     "href",
     /^sms:\+442079460124[?&]body=Hi%20Jake/,
   );
-  await expect(p.getByText("Did you send the text?")).toBeVisible();
-  await btn(p, "Not yet").click();
   await expect(p.getByLabel("Message draft")).toHaveValue(/Hi Jake/);
 });
 test("denied contact permission falls back to two fields", async ({

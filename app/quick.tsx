@@ -95,11 +95,17 @@ function openNumber(number: string, open: boolean) {
   const { href } = draft();
   if (open && number && href) {
     update({ handed: "sms" });
+    window.scrollTo(0, 0);
     window.location.href = href;
   }
 }
 
 async function choose(open: boolean) {
+  if (
+    get().drafts.quick?.text !== undefined &&
+    !confirm("Replace your edited text with a new personalised message?")
+  )
+    return;
   const api = picker();
   if (!api?.select) return;
   try {
@@ -182,6 +188,13 @@ export function QuickReview() {
       {handed && !blocked && (
         <article>
           <h2>Did you send the text?</h2>
+          <p>
+            {[name, number].filter(Boolean).join(" · ") ||
+              "Recipient chosen in Messages"}
+          </p>
+          <p>
+            If Messages didn’t open, choose Not yet to return to your draft.
+          </p>
           <div className="actions">
             <button className="btn primary" onClick={finish}>
               Yes, I sent it
@@ -192,7 +205,7 @@ export function QuickReview() {
           </div>
         </article>
       )}
-      <article>
+      <article hidden={!!handed && !blocked}>
         {warning && <p role="status">{warning}</p>}
         {choices ? (
           <>
@@ -251,7 +264,10 @@ export function QuickReview() {
               <a
                 className="btn primary"
                 href={href}
-                onClick={() => update({ handed: "sms" })}
+                onClick={() => {
+                  update({ handed: "sms" });
+                  window.scrollTo(0, 0);
+                }}
               >
                 <MessageSquareText />
                 Send as SMS
@@ -268,7 +284,10 @@ export function QuickReview() {
               className="btn"
               disabled={blocked || !body.trim()}
               onClick={async () => {
-                if (await copy(body)) update({ handed: "copy" });
+                if (await copy(body)) {
+                  update({ handed: "copy" });
+                  window.scrollTo(0, 0);
+                }
               }}
             >
               <Copy />
