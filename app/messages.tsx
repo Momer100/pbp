@@ -3,7 +3,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { QrCode, Copy, Download, Expand, Star } from "lucide-react";
 import { date, Customer, Job, link, phone, reviewDue, config } from "./data";
 import { go, set, useApp, saveJob, toast, get } from "./store";
-import { startQuickReview } from "./quick";
+import { ReviewDraft } from "./review-draft";
 import { Row, Head, Title, Empty, copy } from "./ui";
 const names = [
   "Enquiry reply",
@@ -165,6 +165,8 @@ function Draft({ c, j, k }: { c: Customer; j?: Job; k: number }) {
     );
     toast("Recorded as sent");
   }
+  if (kind === 7 || kind === 8)
+    return <ReviewDraft customer={c} job={j} reminder={kind === 8} />;
   if (c.blocked)
     return (
       <>
@@ -346,25 +348,26 @@ function QR() {
   );
 }
 export function Messages() {
-  const { route, customers, jobs, settings, t, drafts, quickHistory } =
-      useApp(),
+  const { route, customers, jobs, settings, t, quickHistory } = useApp(),
     [p, id, k, cid] = route.split("/"),
     j = jobs.find((j) => j.id === id),
     c = customers.find((a) => a.id === (j?.cid || cid));
+  if (p === "request" || p === "quick") {
+    const person = customers.find((x) => x.id === id);
+    const completed = jobs.find(
+      (x) => x.cid === id && x.done && !x.request && !x.reviewed,
+    );
+    return <ReviewDraft customer={person} job={completed} />;
+  }
   if (p === "templates") return <Templates />;
   if (p === "qr") return <QR />;
   if (p === "message" && c) return <Draft c={c} j={j} k={+k || 0} />;
   return (
     <>
       <Title>Reviews</Title>
-      <button className="btn primary" onClick={() => startQuickReview()}>
-        {Object.keys(drafts.quick || {}).length
-          ? "Resume review"
-          : "Quick review"}
-      </button>
       <div className="actions">
-        <button className="btn" onClick={() => go("quick")}>
-          Write for later
+        <button className="btn primary" onClick={() => go("request")}>
+          Request a review
         </button>
         <button className="btn" onClick={() => go("qr")}>
           <QrCode />
@@ -374,7 +377,7 @@ export function Messages() {
       {quickHistory.length > 0 && (
         <article>
           <details>
-            <summary>Quick reviews sent ({quickHistory.length})</summary>
+            <summary>Other requests sent ({quickHistory.length})</summary>
             {quickHistory.map((v, i) => (
               <p key={i}>
                 {v.name || v.number || "SMS"} · {date(v.date)}
@@ -383,7 +386,7 @@ export function Messages() {
           </details>
         </article>
       )}
-      {["Request a review", "Pending", "Completed reviews"].map((name, i) => {
+      {["Completed jobs", "Pending", "Completed reviews"].map((name, i) => {
         const group = jobs.filter(
           (j) =>
             j.done &&

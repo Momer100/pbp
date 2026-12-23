@@ -13,7 +13,7 @@ import {
   Star,
 } from "lucide-react";
 import { z } from "zod";
-import { startQuickReview } from "./quick";
+
 import {
   Customer,
   Job,
@@ -53,10 +53,8 @@ import {
   removeCustomer,
 } from "./ui";
 export function Picker({
-  directory = false,
   onPick,
 }: {
-  directory?: boolean;
   onPick: (name: string, num: string) => void;
 }) {
   const [hint, show] = useState(""),
@@ -73,17 +71,9 @@ export function Picker({
         };
       }
     ).contacts;
-    if (!api?.select || !isSecureContext) {
-      if (directory) {
-        go("import");
-
-        return;
-      }
-      show(
-        "Contact picker unavailable. Enter a name and paste a number below.",
-      );
-      return;
-    }
+    if (!api?.select || !isSecureContext) return;
+    setNumbers([]);
+    show("");
     try {
       const [v] = await api.select(["name", "tel"], { multiple: false });
       if (!v) return;
@@ -96,10 +86,6 @@ export function Picker({
       setNumbers([...new Set(v.tel)]);
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
-      if (directory) {
-        go("import");
-        return;
-      }
       show(
         "Selection cancelled or permission denied. You can enter details manually.",
       );
@@ -107,15 +93,69 @@ export function Picker({
   }
   return (
     <>
-      <button className="btn" onClick={pick}>
-        <ContactRound />
-        {directory ? "Import contact" : "Choose a contact"}
-      </button>
-      {!directory && (
-        <p>
-          Choose one authorised contact. Check the details before saving.
-          Changes last until refresh.
-        </p>
+      {isSecureContext &&
+      "contacts" in navigator &&
+      typeof (navigator.contacts as { select?: unknown })?.select ===
+        "function" ? (
+        <button className="btn" onClick={pick}>
+          <ContactRound />
+          Choose a contact
+        </button>
+      ) : (
+        <>
+          <button
+            className="btn"
+            onClick={() => document.getElementById("contact-file")?.click()}
+          >
+            <ContactRound />
+            Choose a contact file
+          </button>
+          <input
+            hidden
+            id="contact-file"
+            type="file"
+            accept=".vcf,text/vcard,text/x-vcard"
+            onChange={async (e) => {
+              const f = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (!f) return;
+              show("");
+              setNumbers([]);
+              try {
+                if (f.size > 5000000) throw Error();
+                const content = (await f.text()).replace(/\r?\n[ \t]/g, "");
+                if (content.match(/^BEGIN:VCARD/gim)?.length !== 1)
+                  throw Error();
+                const name =
+                  content
+                    .match(/^(?:item\d+\.)?FN(?:;[^:]*)?:(.*)$/im)?.[1]
+                    ?.trim() || "";
+                const nums = [
+                  ...new Set(
+                    Array.from(
+                      content.matchAll(
+                        /^(?:item\d+\.)?TEL(?:;[^:\n]*)?:(?:tel:)?(.*)$/gim,
+                      ),
+                      (m) => m[1].trim(),
+                    ).filter(Boolean),
+                  ),
+                ];
+                if (nums.length < 2) onPick(name, nums[0] || "");
+                else {
+                  setName(name);
+                  setNumbers(nums);
+                }
+              } catch {
+                show("Choose a single .vcf contact or paste a number below.");
+              }
+            }}
+          />
+          <p>
+            This browser can’t open Contacts directly. Share one contact from
+            Contacts to Files, then choose its .vcf file here, or paste a number
+            below.
+          </p>
+        </>
       )}
       {hint && <p>{hint}</p>}
       {numbers.map((n) => (
@@ -213,18 +253,7 @@ function Directory({ people, initial }: { people: boolean; initial: string }) {
           />
         </div>
         <div className="actions">
-          {people ? (
-            <Picker
-              directory
-              onPick={(name, num) => {
-                get().drafts.import = {
-                  name: name.trim(),
-                  phone: num,
-                };
-                go("import");
-              }}
-            />
-          ) : (
+          {!people && (
             <button className="btn" onClick={() => go("enquiry")}>
               <InboxIcon />
               New enquiry
@@ -318,56 +347,37 @@ function Directory({ people, initial }: { people: boolean; initial: string }) {
     </>
   );
 }
-function ContactForm({
-  c,
-  enquiry,
-  importing,
-}: {
-  c?: Customer;
-  enquiry: boolean;
-  importing: boolean;
-}) {
+function ContactForm({ c, enquiry }: { c?: Customer; enquiry: boolean }) {
   const { settings: s, t, route, customers } = useApp(),
     [picked, pick] = useState(["", ""]),
     [error, setError] = useState("");
-  const compact = importing || enquiry;
+  const compact = !c;
   const town = <Field label="Town" name="town" value={c?.town} />;
   return (
     <>
       <Title back>
-        {c
-          ? "Edit customer"
-          : enquiry
-            ? "New enquiry"
-            : importing
-              ? "Import contact"
-              : "New customer"}
+        {c ? "Edit customer" : enquiry ? "New enquiry" : "Add customer"}
       </Title>
-      {!c && !importing && (
+      {!c && (
         <Picker
           onPick={(name, num) => {
             delete get().drafts[route];
+            setError("");
             pick([name, num]);
           }}
         />
       )}
       <Form
         key={picked.join()}
-        button={
-          enquiry
-            ? "Save enquiry"
-            : importing
-              ? "Confirm import"
-              : "Save customer"
-        }
+        button={enquiry ? "Save enquiry" : "Save customer"}
         save={(v) => {
-          const test = !!(importing || picked[1] || c?.test),
+          const test = !!(picked[1] || c?.test),
             id = c?.id || uid(),
             name = (compact ? v.name : v.first + " " + v.last).trim();
           if (
             !v.cid &&
             (!z.string().min(1).safeParse(name).success ||
-              ((importing || v.phone) && !phone(v.phone, "353")))
+              (v.phone && !phone(v.phone, "353")))
           ) {
             setError(
               !name
@@ -437,7 +447,7 @@ function ContactForm({
           <Field
             label="Name"
             name="name"
-            required={importing}
+            required={!enquiry}
             value={picked[0]}
           />
         ) : (
@@ -459,8 +469,7 @@ function ContactForm({
         <Field
           label="Phone"
           type="tel"
-          required={importing}
-          placeholder={importing ? "Enter or paste number" : "+353"}
+          placeholder="Enter or paste number"
           name="phone"
           value={c?.phone.startsWith("Demo") ? "" : c?.phone || picked[1]}
         />
@@ -1063,9 +1072,9 @@ function Details({ c, j }: { c: Customer; j?: Job }) {
           </div>
         )}
         {!j && !c.blocked && (
-          <button className="btn" onClick={() => startQuickReview(c)}>
+          <button className="btn" onClick={() => go("request/" + c.id)}>
             <Star />
-            Quick review
+            Request a review
           </button>
         )}
       </article>
@@ -1287,9 +1296,7 @@ export function Records() {
       />
     );
   if (["customer", "enquiry", "import"].includes(p))
-    return (
-      <ContactForm c={c} enquiry={p === "enquiry"} importing={p === "import"} />
-    );
+    return <ContactForm c={c} enquiry={p === "enquiry"} />;
   if (["editjob", "quote", "accept", "complete", "decline"].includes(p))
     return <WorkForm c={c} j={j} kind={p} />;
   if (p === "follow") return <Follow />;

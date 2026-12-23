@@ -10,7 +10,7 @@ For production, run `npm run build`, then `npm start`. For code checks, run `npm
 
 ## Using the prototype
 
-Start at Today. Quick review opens the contact picker where available. Otherwise tap Send as SMS and select the recipient in Messages. No job, customer or price is required. Save for later keeps one review draft in this tab until refresh. Tap Demo for a guided walkthrough, simulated enquiry or reset. More contains reports, templates and business settings. On desktop the sidebar also provides shortcuts.
+Start at Today. Open Reviews → Request a review, edit the draft and tap Send as SMS. Pick the recipient in Messages. Customers → Add customer offers contact selection where supported, a single .vcf file elsewhere, or manual entry. Tap Demo for a guided walkthrough, simulated enquiry or reset. More contains reports, templates and business settings. On desktop the sidebar also provides shortcuts.
 
 The App Router serves the management app at / and a public demonstration at /review. Hash navigation keeps one client session. No records are written to a server or browser database. Refresh restores fictional examples. The manifest supports standalone launch where available. There is no offline cache. An open tab can continue working offline until closed or reloaded.
 

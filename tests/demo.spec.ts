@@ -11,12 +11,12 @@ test.beforeEach(async ({ page: p }) => {
 });
 test("customer creation, draft, editing and filtering", async ({ page: p }) => {
   await btn(p, "Add").click();
-  await btn(p, "New customer").click();
-  await p.getByLabel("First name").fill("Demo");
+  await btn(p, "Add customer").click();
+  await p.getByLabel("Name", { exact: true }).fill("Demo");
   await btn(p, "Home").click();
   await p.goBack();
-  await expect(p.getByLabel("First name")).toHaveValue("Demo");
-  await p.getByLabel("Last name").fill("Tester");
+  await expect(p.getByLabel("Name", { exact: true })).toHaveValue("Demo");
+  await p.getByLabel("Name", { exact: true }).fill("Demo Tester");
   await btn(p, "Save customer").click();
   await btn(p, "Edit details or notes").click();
   await p.getByLabel("Town").fill("Navan");
@@ -120,16 +120,11 @@ test("CSV and direct customer contact", async ({ page: p }) => {
     .click();
   await p.getByText("Rachel Adams").first().click();
   await expect(p.getByLabel("Message draft")).toHaveValue(/g.page/);
-  await btn(p, "Add phone number").click();
-  await p.getByLabel("Phone", { exact: true }).fill("+442079460123");
-  await btn(p, "Save number").click();
+  await expect(p.getByLabel("Message draft")).toHaveValue(/^Hi Rachel,/);
+  await expect(p.locator("main input, main select")).toHaveCount(0);
   await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
     "href",
-    /^sms:\+442079460123\?body=.*g.page/,
-  );
-  await expect(p.getByRole("link", { name: "Open WhatsApp" })).toHaveAttribute(
-    "href",
-    /^https:\/\/wa.me\/442079460123\?text=/,
+    /^sms:[?&]body=Hi%20Rachel.*g.page/,
   );
   await btn(p, "Back").click();
   await expect(
@@ -147,11 +142,12 @@ test("single contact selection and dialler", async ({ page: p }) => {
     }),
   );
   await btn(p, "Customers").click();
-  await btn(p, "Import contact").click();
+  await btn(p, "Add customer").click();
+  await btn(p, "Choose a contact").click();
   await expect(p.getByLabel("Name", { exact: true })).toHaveValue(
     "Test Contact",
   );
-  await btn(p, "Confirm import").click();
+  await btn(p, "Save customer").click();
   await expect(p.getByRole("link", { name: "Call" })).toHaveAttribute(
     "href",
     "tel:+442079460123",
@@ -218,7 +214,7 @@ test("phone and desktop width checks", async ({ page: p }) => {
               home: "Today",
               customers: "Customers",
               jobs: "Jobs",
-              "message/j0/7": "Review request",
+              "message/j0/7": "Request a review",
               calendar: "Calendar",
               reports: "Reports",
             } as Record<string, string>
@@ -230,59 +226,6 @@ test("phone and desktop width checks", async ({ page: p }) => {
     }
   }
   expect(errors).toEqual([]);
-});
-test("quick review with no picker or job and a saved draft", async ({
-  page: p,
-}) => {
-  await btn(p, "Quick review").click();
-  const sms = p.getByRole("link", { name: "Send as SMS" });
-  await expect(sms).toHaveAttribute("href", /^sms:[?&]body=/);
-  await p.getByLabel("First name (optional)").fill("Jake");
-  await p.getByLabel("Phone (optional)").fill("+442079460123");
-  await expect(p.getByLabel("Message draft")).toHaveValue(
-    /Hi Jake,.*ProBrush Painters.*Google review.*g.page.*Larry/s,
-  );
-  await btn(p, "Save for later").click();
-  await btn(p, "Resume review").click();
-  await expect(sms).toHaveAttribute(
-    "href",
-    /^sms:\+442079460123[?&]body=Hi%20Jake/,
-  );
-  await expect(btn(p, "Yes, I sent it")).toHaveCount(0);
-  await p.evaluate(() =>
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText: async () => {} },
-    }),
-  );
-  await btn(p, "Copy message").click();
-  await btn(p, "Yes, I sent it").click();
-  await expect(p.getByText("Quick reviews sent (1)")).toBeVisible();
-  await btn(p, "Home").click();
-  await expect(btn(p, "Quick review")).toBeVisible();
-});
-test("quick review chooses one of multiple contact numbers", async ({
-  page: p,
-}) => {
-  await p.evaluate(() =>
-    Object.defineProperty(navigator, "contacts", {
-      value: {
-        select: async () => [
-          { name: ["Jake Example"], tel: ["+442079460123", "+442079460124"] },
-        ],
-      },
-    }),
-  );
-  await btn(p, "Quick review").click();
-  await btn(p, "+442079460124").click();
-  await expect(p.getByText("Did you send the text?")).toBeVisible();
-  await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveCount(0);
-  await btn(p, "Not yet").click();
-  await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
-    "href",
-    /^sms:\+442079460124[?&]body=Hi%20Jake/,
-  );
-  await expect(p.getByLabel("Message draft")).toHaveValue(/Hi Jake/);
 });
 test("denied contact permission falls back to two fields", async ({
   page: p,
@@ -297,10 +240,50 @@ test("denied contact permission falls back to two fields", async ({
     }),
   );
   await btn(p, "Customers").click();
-  await btn(p, "Import contact").click();
+  await btn(p, "Add customer").click();
+  await btn(p, "Choose a contact").click();
   await expect(p.locator("form input:visible")).toHaveCount(2);
   await p.getByLabel("Name", { exact: true }).fill("Jake");
   await p.getByLabel("Phone", { exact: true }).fill("123");
-  await btn(p, "Confirm import").click();
+  await btn(p, "Save customer").click();
   await expect(p.locator("form [role=alert]")).toBeVisible();
+});
+
+test("generic request edits survive navigation, QR stays available", async ({
+  page: p,
+}) => {
+  await btn(p, "Reviews").click();
+  await expect(btn(p, "Show QR code")).toBeVisible();
+  await btn(p, "Request a review").click();
+  await expect(p.locator("main input, main select")).toHaveCount(0);
+  const body = "Hi Jake, thanks! €50 & more";
+  await p.getByLabel("Message draft").fill(body);
+  await btn(p, "Back").click();
+  await btn(p, "Request a review").click();
+  await expect(p.getByLabel("Message draft")).toHaveValue(body);
+  await expect(p.getByRole("link", { name: "Send as SMS" })).toHaveAttribute(
+    "href",
+    "sms:?body=" + encodeURIComponent(body),
+  );
+  await expect(btn(p, "Copy message")).toBeVisible();
+});
+test("unsupported browser imports one phone contact file", async ({
+  page: p,
+}) => {
+  await btn(p, "Customers").click();
+  await expect(btn(p, "Import contact")).toHaveCount(0);
+  await btn(p, "Add customer").click();
+  await p
+    .locator("#contact-file")
+    .setInputFiles({
+      name: "Jake.vcf",
+      mimeType: "text/vcard",
+      buffer: Buffer.from(
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Jake Test\r\nTEL;TYPE=CELL:+442079460123\r\nEND:VCARD",
+      ),
+    });
+  await expect(p.getByLabel("Name", { exact: true })).toHaveValue("Jake Test");
+  await expect(p.getByLabel("Phone", { exact: true })).toHaveValue(
+    "+442079460123",
+  );
 });

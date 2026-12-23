@@ -42,7 +42,7 @@ import { Icon, Row, Head, Title, Empty } from "./ui";
 import { Records } from "./records";
 import { Tools } from "./tools";
 import { Messages } from "./messages";
-import { QuickReview, startQuickReview } from "./quick";
+
 import { Reports } from "./reports";
 type Nav = [string, string, LucideIcon];
 const home: Nav = ["home", "Home", House],
@@ -64,13 +64,13 @@ const home: Nav = ["home", "Home", House],
   menu = [follow, reviews, calendar, reports, ...extras],
   add: Nav[] = [
     ["enquiry", "New enquiry", Inbox],
-    ["customer", "New customer", UserPlus],
+    ["customer", "Add customer", UserPlus],
     ["quote", "New quotation", FileText],
     ["editjob", "New job", BriefcaseBusiness],
     ["visit", "New appointment", CalendarPlus],
   ];
 function Home() {
-  const { jobs, customers, t, settings, visits, drafts } = useApp();
+  const { jobs, customers, t, settings, visits } = useApp();
   const allowed = (j: Job) => !customers.find((c) => c.id === j.cid)?.blocked;
   const pending = jobs.filter(open),
     m = metrics(jobs, t.slice(0, 8) + "01", t);
@@ -115,11 +115,9 @@ function Home() {
         <span>{date(t, "EEEE, d MMMM")}</span>
       </div>
       <div className="quick-actions">
-        <button onClick={() => startQuickReview()}>
+        <button onClick={() => go("reviews")}>
           <Star />
-          {Object.keys(drafts.quick || {}).length
-            ? "Resume review"
-            : "Quick review"}
+          Reviews
         </button>
         <button onClick={() => go("enquiry")}>
           <Inbox />
@@ -278,9 +276,9 @@ function Screen() {
         </article>
       </>
     );
-  if (p === "quick") return <QuickReview />;
+
   if (p === "reports" || p === "marketing") return <Reports />;
-  if (["templates", "message", "reviews", "qr"].includes(p))
+  if (["templates", "message", "reviews", "qr", "request", "quick"].includes(p))
     return <Messages />;
   if (["settings", "demo", "calendar", "visit"].includes(p)) return <Tools />;
   return <Records />;
